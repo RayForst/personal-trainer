@@ -2,25 +2,37 @@
 
 import React, { useState } from 'react'
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd'
-import type { Workout } from '@/payload-types'
+import type { Workout, Exercise } from '@/payload-types'
 import { showToast } from '@/lib/toast'
+import {
+  getExerciseRefId,
+  EXERCISE_TYPES,
+  EXERCISE_TYPE_SHORT,
+  type ExerciseType,
+} from '@/lib/exercises'
+import ExercisePicker from './ExercisePicker'
 
 interface AddWorkoutFormProps {
   templates: Workout[]
   onSuccess?: () => void
+  /** Дата по умолчанию (YYYY-MM-DD) — например, день, выбранный на сетке */
+  initialDate?: string
 }
 
 type TabType = 'workout' | 'skip' | 'goal'
 
-export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormProps) {
+export default function AddWorkoutForm({ templates, onSuccess, initialDate }: AddWorkoutFormProps) {
+  const startDate = initialDate || new Date().toISOString().split('T')[0]
   const [activeTab, setActiveTab] = useState<TabType>('workout')
   const [formData, setFormData] = useState({
     name: '',
-    date: new Date().toISOString().split('T')[0],
+    date: startDate,
     template: '',
     exercises: [] as Array<{
+      /** id упражнения из справочника (null = свободный текст / legacy) */
+      exercise: string | null
       name: string
-      exerciseType: 'strength' | 'cardio'
+      exerciseType: ExerciseType
       sets: Array<{
         reps: string
         weight: string
@@ -35,9 +47,21 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Заметки к подходу нужны редко — по умолчанию свёрнуты, раскрываются
+  // кнопкой. Ключ: `${индекс упражнения}:${индекс подхода}`.
+  const [openNotes, setOpenNotes] = useState<Set<string>>(new Set())
+  const toggleNotes = (exerciseIndex: number, setIndex: number) =>
+    setOpenNotes((prev) => {
+      const key = `${exerciseIndex}:${setIndex}`
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+
   // Состояние для формы пропуска
   const [skipData, setSkipData] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: startDate,
     endDate: '',
     reason: '',
     customReason: '',
@@ -48,7 +72,7 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
   // Состояние для формы цели
   const [goalData, setGoalData] = useState({
     name: '',
-    date: new Date().toISOString().split('T')[0],
+    date: startDate,
     endDate: '',
     unit: '',
     notes: '',
@@ -63,6 +87,7 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
         template: templateId,
         exercises:
           template.exercises?.map((exercise) => ({
+            exercise: getExerciseRefId(exercise.exercise),
             name: exercise.name,
             exerciseType: exercise.exerciseType || 'strength',
             sets:
@@ -91,6 +116,7 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
       exercises: [
         ...prev.exercises,
         {
+          exercise: null,
           name: '',
           exerciseType: 'strength' as const,
           sets: [{ reps: '', weight: '', duration: '', distance: '', notes: '' }],
@@ -119,11 +145,28 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
     }))
   }
 
-  const updateExercise = (index: number, field: string, value: string) => {
+  const updateExercise = (index: number, field: string, value: string | null) => {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((exercise, i) =>
         i === index ? { ...exercise, [field]: value } : exercise,
+      ),
+    }))
+  }
+
+  /** Выбрано упражнение справочника: подставляем id, имя и тип */
+  const selectCatalogExercise = (index: number, ex: Exercise) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((exercise, i) =>
+        i === index
+          ? {
+              ...exercise,
+              exercise: ex.id,
+              name: ex.name,
+              exerciseType: (ex.exerciseType || 'strength') as ExerciseType,
+            }
+          : exercise,
       ),
     }))
   }
@@ -182,7 +225,10 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
     field: 'reps' | 'weight' | 'duration' | 'distance',
   ) => {
     const exercise = formData.exercises[exerciseIndex]
-    if (!exercise || setIndex >= exercise.sets.length - 1) return
+    if (!exercise || exercise.sets.length < 2) return
+    // На последней строке стрелка смотрит вверх: удобно для дроп-сетов,
+    // где вес «тает» и заполнять логичнее снизу вверх.
+    const up = setIndex === exercise.sets.length - 1
     const value = exercise.sets[setIndex][field] || ''
     setFormData((prev) => ({
       ...prev,
@@ -191,7 +237,7 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
           ? {
               ...ex,
               sets: ex.sets.map((set, j) =>
-                j > setIndex ? { ...set, [field]: value } : set,
+                (up ? j < setIndex : j > setIndex) ? { ...set, [field]: value } : set,
               ),
             }
           : ex,
@@ -365,7 +411,7 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
           className={`tab-button ${activeTab === 'workout' ? 'active' : ''}`}
           onClick={() => setActiveTab('workout')}
         >
-          Добавить тренировку
+          Тренировка
         </button>
         <button
           type="button"
@@ -459,13 +505,13 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                               >
                                 ⋮⋮
                               </div>
-                              <input
-                                type="text"
-                                placeholder="Название упражнения"
+                              <ExercisePicker
                                 value={exercise.name}
-                                onChange={(e) =>
-                                  updateExercise(exerciseIndex, 'name', e.target.value)
-                                }
+                                exerciseId={exercise.exercise}
+                                onNameChange={(name) => updateExercise(exerciseIndex, 'name', name)}
+                                onSelect={(ex) => selectCatalogExercise(exerciseIndex, ex)}
+                                onUnlink={() => updateExercise(exerciseIndex, 'exercise', null)}
+                                currentType={exercise.exerciseType}
                                 required
                               />
                               <button
@@ -477,46 +523,67 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                               </button>
                             </div>
 
-                            <div className="exercise-type">
-                              <label>Тип упражнения:</label>
-                              <div className="radio-group">
-                                <label className="radio-label">
-                                  <input
-                                    type="radio"
-                                    name={`exerciseType-${exerciseIndex}`}
-                                    value="strength"
-                                    checked={exercise.exerciseType === 'strength'}
-                                    onChange={(e) =>
-                                      updateExercise(exerciseIndex, 'exerciseType', e.target.value)
-                                    }
-                                  />
-                                  <span>Силовое (вес + повторения)</span>
-                                </label>
-                                <label className="radio-label">
-                                  <input
-                                    type="radio"
-                                    name={`exerciseType-${exerciseIndex}`}
-                                    value="cardio"
-                                    checked={exercise.exerciseType === 'cardio'}
-                                    onChange={(e) =>
-                                      updateExercise(exerciseIndex, 'exerciseType', e.target.value)
-                                    }
-                                  />
-                                  <span>Кардио (время)</span>
-                                </label>
+                            {/* Тип берётся из справочника — селектор не нужен,
+                                показываем только тег. Выбор остаётся у записей
+                                со свободным вводом (не привязанных). */}
+                            {exercise.exercise ? (
+                              <div className="exercise-type">
+                                <span className={`term-tag term-tag--${exercise.exerciseType}`}>
+                                  {EXERCISE_TYPE_SHORT[exercise.exerciseType]}
+                                </span>
+                                <span className="text-xs text-gray-500">из справочника</span>
                               </div>
-                            </div>
+                            ) : (
+                              <div className="exercise-type">
+                                <label>Тип упражнения:</label>
+                                <div className="radio-group">
+                                  {EXERCISE_TYPES.map((t) => (
+                                    <label key={t.value} className="radio-label">
+                                      <input
+                                        type="radio"
+                                        name={`exerciseType-${exerciseIndex}`}
+                                        value={t.value}
+                                        checked={exercise.exerciseType === t.value}
+                                        onChange={(e) =>
+                                          updateExercise(
+                                            exerciseIndex,
+                                            'exerciseType',
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                      <span>
+                                        {t.label} ({t.hint})
+                                      </span>
+                                    </label>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
 
                             <div className="sets-container">
-                              {exercise.sets.map((set, setIndex) => (
+                              {exercise.sets.map((set, setIndex) => {
+                                // Последняя строка заполняет ВВЕРХ (дроп-сет),
+                                // остальные — вниз
+                                const fillUp =
+                                  exercise.sets.length > 1 &&
+                                  setIndex === exercise.sets.length - 1
+                                const fillTitle = fillUp ? 'Заполнить вверх' : 'Заполнить вниз'
+                                const fillArrow = fillUp ? '↑' : '↓'
+                                return (
                                 <div key={setIndex} className="set-row">
-                                  <span className="set-number">Подход {setIndex + 1}:</span>
+                                  <span className="set-number">
+                                    <span className="set-num-word">Подход </span>
+                                    {setIndex + 1}
+                                    <span className="set-num-word">:</span>
+                                  </span>
 
                                   {exercise.exerciseType === 'strength' ? (
                                     <>
                                       <div className="set-input-with-fill">
                                         <input
                                           type="text"
+                                          inputMode="numeric"
                                           placeholder="Повторения"
                                           value={set.reps}
                                           onChange={(e) =>
@@ -529,14 +596,15 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                                           onClick={() =>
                                             fillDownSetField(exerciseIndex, setIndex, 'reps')
                                           }
-                                          title="Заполнить вниз"
+                                          title={fillTitle}
                                         >
-                                          <span aria-hidden>↓</span>
+                                          <span aria-hidden>{fillArrow}</span>
                                         </button>
                                       </div>
                                       <div className="set-input-with-fill">
                                         <input
                                           type="text"
+                                          inputMode="decimal"
                                           placeholder="Вес (кг)"
                                           value={set.weight}
                                           onChange={(e) =>
@@ -554,9 +622,67 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                                           onClick={() =>
                                             fillDownSetField(exerciseIndex, setIndex, 'weight')
                                           }
-                                          title="Заполнить вниз"
+                                          title={fillTitle}
                                         >
-                                          <span aria-hidden>↓</span>
+                                          <span aria-hidden>{fillArrow}</span>
+                                        </button>
+                                      </div>
+                                    </>
+                                  ) : exercise.exerciseType === 'technique' || exercise.exerciseType === 'lfk' ? (
+                                    <>
+                                      {/* Техника: повторы (удары) + время раунда, без веса */}
+                                      <div className="set-input-with-fill">
+                                        <input
+                                          type="text"
+                                          inputMode="numeric"
+                                          placeholder={exercise.exerciseType === 'lfk' ? 'Повторы' : 'Повторы / удары'}
+                                          value={set.reps}
+                                          onChange={(e) =>
+                                            updateSet(exerciseIndex, setIndex, 'reps', e.target.value)
+                                          }
+                                        />
+                                        <button
+                                          type="button"
+                                          className="fill-down-btn"
+                                          onClick={() =>
+                                            fillDownSetField(exerciseIndex, setIndex, 'reps')
+                                          }
+                                          title={fillTitle}
+                                        >
+                                          <span aria-hidden>{fillArrow}</span>
+                                        </button>
+                                      </div>
+                                      <div className="set-input-with-fill">
+                                        <input
+                                          type="text"
+                                          placeholder={
+                                            exercise.exerciseType === 'lfk'
+                                              ? 'Удержание (мин:сек)'
+                                              : 'Раунд (мин:сек)'
+                                          }
+                                          value={set.duration}
+                                          onChange={(e) =>
+                                            updateSet(
+                                              exerciseIndex,
+                                              setIndex,
+                                              'duration',
+                                              e.target.value,
+                                            )
+                                          }
+                                        />
+                                        <button
+                                          type="button"
+                                          className="fill-down-btn"
+                                          onClick={() =>
+                                            fillDownSetField(
+                                              exerciseIndex,
+                                              setIndex,
+                                              'duration',
+                                            )
+                                          }
+                                          title={fillTitle}
+                                        >
+                                          <span aria-hidden>{fillArrow}</span>
                                         </button>
                                       </div>
                                     </>
@@ -586,14 +712,15 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                                               'duration',
                                             )
                                           }
-                                          title="Заполнить вниз"
+                                          title={fillTitle}
                                         >
-                                          <span aria-hidden>↓</span>
+                                          <span aria-hidden>{fillArrow}</span>
                                         </button>
                                       </div>
                                       <div className="set-input-with-fill">
                                         <input
                                           type="text"
+                                          inputMode="decimal"
                                           placeholder="Дистанция (км)"
                                           value={set.distance}
                                           onChange={(e) =>
@@ -615,22 +742,23 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                                               'distance',
                                             )
                                           }
-                                          title="Заполнить вниз"
+                                          title={fillTitle}
                                         >
-                                          <span aria-hidden>↓</span>
+                                          <span aria-hidden>{fillArrow}</span>
                                         </button>
                                       </div>
                                     </>
                                   )}
 
-                                  <input
-                                    type="text"
-                                    placeholder="Заметки"
-                                    value={set.notes}
-                                    onChange={(e) =>
-                                      updateSet(exerciseIndex, setIndex, 'notes', e.target.value)
-                                    }
-                                  />
+                                  <button
+                                    type="button"
+                                    className={`notes-toggle ${set.notes ? 'has-notes' : ''}`}
+                                    onClick={() => toggleNotes(exerciseIndex, setIndex)}
+                                    title={set.notes ? `Заметка: ${set.notes}` : 'Добавить заметку'}
+                                    aria-label="Заметка к подходу"
+                                  >
+                                    ✎
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => removeSet(exerciseIndex, setIndex)}
@@ -638,8 +766,21 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
                                   >
                                     ×
                                   </button>
+                                  {(openNotes.has(`${exerciseIndex}:${setIndex}`) || set.notes) && (
+                                    <input
+                                      type="text"
+                                      className="set-notes-input"
+                                      placeholder="Заметка к подходу"
+                                      autoFocus={openNotes.has(`${exerciseIndex}:${setIndex}`)}
+                                      value={set.notes}
+                                      onChange={(e) =>
+                                        updateSet(exerciseIndex, setIndex, 'notes', e.target.value)
+                                      }
+                                    />
+                                  )}
                                 </div>
-                              ))}
+                                )
+                              })}
                               <button
                                 type="button"
                                 onClick={() => addSet(exerciseIndex)}
@@ -667,6 +808,7 @@ export default function AddWorkoutForm({ templates, onSuccess }: AddWorkoutFormP
             <label htmlFor="duration">Длительность тренировки (минуты):</label>
             <input
               type="number"
+              inputMode="numeric"
               id="duration"
               value={formData.duration}
               onChange={(e) => setFormData((prev) => ({ ...prev, duration: e.target.value }))}

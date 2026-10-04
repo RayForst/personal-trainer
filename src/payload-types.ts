@@ -74,6 +74,7 @@ export interface Config {
     goals: Goal;
     'goal-activity-records': GoalActivityRecord;
     exercises: Exercise;
+    'muscle-groups': MuscleGroup;
     'body-state': BodyState;
     'body-fat': BodyFat;
     'body-measurements': BodyMeasurement;
@@ -84,6 +85,7 @@ export interface Config {
     'desired-expenses': DesiredExpense;
     incomes: Income;
     courses: Course;
+    'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -97,6 +99,7 @@ export interface Config {
     goals: GoalsSelect<false> | GoalsSelect<true>;
     'goal-activity-records': GoalActivityRecordsSelect<false> | GoalActivityRecordsSelect<true>;
     exercises: ExercisesSelect<false> | ExercisesSelect<true>;
+    'muscle-groups': MuscleGroupsSelect<false> | MuscleGroupsSelect<true>;
     'body-state': BodyStateSelect<false> | BodyStateSelect<true>;
     'body-fat': BodyFatSelect<false> | BodyFatSelect<true>;
     'body-measurements': BodyMeasurementsSelect<false> | BodyMeasurementsSelect<true>;
@@ -107,6 +110,7 @@ export interface Config {
     'desired-expenses': DesiredExpensesSelect<false> | DesiredExpensesSelect<true>;
     incomes: IncomesSelect<false> | IncomesSelect<true>;
     courses: CoursesSelect<false> | CoursesSelect<true>;
+    'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -114,12 +118,14 @@ export interface Config {
   db: {
     defaultIDType: string;
   };
+  fallbackLocale: null;
   globals: {};
   globalsSelect: {};
   locale: null;
-  user: User & {
-    collection: 'users';
+  widgets: {
+    collections: CollectionsWidget;
   };
+  user: User;
   jobs: {
     tasks: unknown;
     workflows: unknown;
@@ -166,6 +172,7 @@ export interface User {
       }[]
     | null;
   password?: string | null;
+  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -197,8 +204,9 @@ export interface Workout {
   template?: (string | null) | WorkoutTemplate;
   exercises?:
     | {
+        exercise?: (string | null) | Exercise;
         name: string;
-        exerciseType: 'strength' | 'cardio';
+        exerciseType: 'strength' | 'cardio' | 'technique' | 'lfk';
         sets?:
           | {
               reps?: string | null;
@@ -235,7 +243,7 @@ export interface WorkoutTemplate {
   exercises?:
     | {
         name: string;
-        exerciseType: 'strength' | 'cardio';
+        exerciseType: 'strength' | 'cardio' | 'technique' | 'lfk';
         sets: number;
         reps?: string | null;
         weight?: string | null;
@@ -245,6 +253,44 @@ export interface WorkoutTemplate {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercises".
+ */
+export interface Exercise {
+  id: string;
+  name: string;
+  exerciseType: 'strength' | 'cardio' | 'technique' | 'lfk';
+  muscleGroups?:
+    | {
+        muscleGroup: string | MuscleGroup;
+        /**
+         * Примерный вклад группы мышц в удержание/выполнение позиции
+         */
+        contribution: number;
+        id?: string | null;
+      }[]
+    | null;
+  description?: string | null;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "muscle-groups".
+ */
+export interface MuscleGroup {
+  id: string;
+  name: string;
+  /**
+   * Меньшее число — выше в списке
+   */
+  order?: number | null;
+  description?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -296,20 +342,6 @@ export interface GoalActivityRecord {
    * Значение активности за этот день (например, количество сигарет, секунды прыжков)
    */
   value: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "exercises".
- */
-export interface Exercise {
-  id: string;
-  name: string;
-  exerciseType: 'strength' | 'cardio';
-  muscleGroup?: ('chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core' | 'cardio' | 'other') | null;
-  description?: string | null;
-  notes?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -463,6 +495,14 @@ export interface Debt {
    * Сумма ежемесячного платежа (только когда включён график платежей)
    */
   monthlyAmount?: number | null;
+  /**
+   * Все обязательства по долгу выполнены, платёж считается закрытым
+   */
+  closed?: boolean | null;
+  /**
+   * Когда долг был закрыт (заполняется автоматически)
+   */
+  closedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -610,6 +650,23 @@ export interface Course {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-kv".
+ */
+export interface PayloadKv {
+  id: string;
+  key: string;
+  data:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
@@ -642,6 +699,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'exercises';
         value: string | Exercise;
+      } | null)
+    | ({
+        relationTo: 'muscle-groups';
+        value: string | MuscleGroup;
       } | null)
     | ({
         relationTo: 'body-state';
@@ -776,6 +837,7 @@ export interface WorkoutsSelect<T extends boolean = true> {
   exercises?:
     | T
     | {
+        exercise?: T;
         name?: T;
         exerciseType?: T;
         sets?:
@@ -855,9 +917,26 @@ export interface GoalActivityRecordsSelect<T extends boolean = true> {
 export interface ExercisesSelect<T extends boolean = true> {
   name?: T;
   exerciseType?: T;
-  muscleGroup?: T;
+  muscleGroups?:
+    | T
+    | {
+        muscleGroup?: T;
+        contribution?: T;
+        id?: T;
+      };
   description?: T;
   notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "muscle-groups_select".
+ */
+export interface MuscleGroupsSelect<T extends boolean = true> {
+  name?: T;
+  order?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -925,6 +1004,8 @@ export interface DebtsSelect<T extends boolean = true> {
   returnDate?: T;
   isMonthlyPayment?: T;
   monthlyAmount?: T;
+  closed?: T;
+  closedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -998,6 +1079,14 @@ export interface CoursesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-kv_select".
+ */
+export interface PayloadKvSelect<T extends boolean = true> {
+  key?: T;
+  data?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -1027,6 +1116,16 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "collections_widget".
+ */
+export interface CollectionsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

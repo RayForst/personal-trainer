@@ -140,12 +140,12 @@ export default function GoalsList() {
   })
 
   const statCard =
-    'w-40 h-40 flex flex-col justify-center rounded-lg p-4 text-center border border-gray-200 bg-gray-50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md'
+    'w-[calc(50%-0.25rem)] sm:w-40 h-40 flex flex-col justify-center rounded-lg p-4 text-center border border-gray-200 bg-gray-50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md'
 
   if (loading) {
     return (
       <section className="bg-white rounded-xl p-6 shadow-sm">
-        <h2 className="m-0 mb-6 text-2xl text-gray-800">Цели</h2>
+        <h2 className="m-0 mb-6 t-page-title">Цели</h2>
         <div className="text-center text-gray-500 py-8">
           <p className="m-0">Загрузка целей...</p>
         </div>
@@ -156,7 +156,7 @@ export default function GoalsList() {
   if (goalGroups.length === 0) {
     return (
       <section className="bg-white rounded-xl p-6 shadow-sm">
-        <h2 className="m-0 mb-6 text-2xl text-gray-800">Цели</h2>
+        <h2 className="m-0 mb-6 t-page-title">Цели</h2>
         <div className="text-center text-gray-500 py-8">
           <p className="m-0">У вас пока нет целей. Добавьте первую цель через форму добавления!</p>
         </div>
@@ -166,7 +166,7 @@ export default function GoalsList() {
 
   return (
     <section className="bg-white rounded-xl p-6 shadow-sm">
-      <h2 className="m-0 mb-6 text-2xl text-gray-800">Цели</h2>
+      <h2 className="m-0 mb-6 t-page-title">Цели</h2>
       <div className="flex flex-wrap gap-2">
         {goalGroups.map((goalGroup, index) => {
           // Получаем URL изображения

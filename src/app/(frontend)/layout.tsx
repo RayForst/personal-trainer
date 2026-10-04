@@ -4,8 +4,8 @@ import { Toaster } from './components/Toaster'
 import Header from './components/Header'
 
 export const metadata = {
-  description: 'Дневник тренировок - отслеживайте свои тренировки и прогресс',
-  title: 'Дневник тренировок',
+  description: 'Личный терминал оператора: тело, финансы, цели, знания',
+  title: 'Личный терминал',
 }
 
 export default async function RootLayout(props: { children: React.ReactNode }) {
@@ -18,6 +18,8 @@ export default async function RootLayout(props: { children: React.ReactNode }) {
           <Header />
         </Suspense>
         <main>{children}</main>
+        {/* Слой CRT-эффектов: свип, помехи (клики не перехватывает) */}
+        <div className="crt-fx" aria-hidden="true" />
         <Toaster />
       </body>
     </html>

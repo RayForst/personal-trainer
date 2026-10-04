@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { X, Pencil } from 'lucide-react'
+import { X, Pencil, CheckCircle2 } from 'lucide-react'
 import { showToast } from '@/lib/toast'
 import { confirmAction } from '@/app/(frontend)/components/ConfirmDialog'
 
@@ -16,6 +16,8 @@ export interface DebtRecord {
   priority?: DebtPriority
   isMonthlyPayment?: boolean
   monthlyAmount?: number | null
+  closed?: boolean
+  closedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -252,6 +254,7 @@ export default function DebtsPage() {
     }
     setSubmitting(true)
     try {
+      const editingRecord = editingDebtId ? records.find((r) => r.id === editingDebtId) : null
       const body = {
         amount: a,
         who: whoTrimmed,
@@ -259,6 +262,10 @@ export default function DebtsPage() {
         priority: debtPriority,
         isMonthlyPayment: hasPaymentSchedule,
         monthlyAmount: monthlyVal,
+        ...(editingRecord && {
+          closed: editingRecord.closed,
+          closedAt: editingRecord.closed ? editingRecord.closedAt ?? undefined : undefined,
+        }),
       }
       const url = editingDebtId ? `/api/debts/${editingDebtId}` : '/api/debts'
       const method = editingDebtId ? 'PATCH' : 'POST'
@@ -301,6 +308,40 @@ export default function DebtsPage() {
       }
     } catch (e) {
       showToast.error('Ошибка удаления')
+    }
+  }
+
+  const handleToggleClosed = async (r: DebtRecord) => {
+    const newClosed = !r.closed
+    const closedAt = newClosed ? new Date().toISOString().slice(0, 10) : undefined
+    try {
+      const res = await fetch(`/api/debts/${r.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: r.amount,
+          who: r.who,
+          returnDate: r.returnDate ?? undefined,
+          priority: r.priority || 'normal',
+          isMonthlyPayment: r.isMonthlyPayment ?? false,
+          monthlyAmount: r.monthlyAmount ?? undefined,
+          closed: newClosed,
+          closedAt,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        showToast.success(newClosed ? 'Платёж отмечен как выполненный' : 'Платёж открыт снова')
+        setRecords((prev) =>
+          prev.map((rec) =>
+            rec.id === r.id ? { ...rec, closed: newClosed, closedAt: closedAt ?? null } : rec,
+          ),
+        )
+      } else {
+        showToast.error(data.error || 'Ошибка обновления')
+      }
+    } catch (e) {
+      showToast.error('Ошибка обновления')
     }
   }
 
@@ -376,7 +417,26 @@ export default function DebtsPage() {
     return d >= monthStart && d < monthEnd
   }
 
-  const filteredRecords = records.filter(debtActiveInMonth)
+  const filteredRecords = records.filter((r) => !r.closed && debtActiveInMonth(r))
+  const closedRecords = records.filter((r) => {
+    if (!r.closed) return false
+    const closedDate = r.closedAt || r.updatedAt
+    if (!closedDate) return false
+    const d = new Date(closedDate)
+    return d.getMonth() + 1 === month && d.getFullYear() === year
+  })
+  const displayRecords = [
+    ...filteredRecords.sort(
+      (a, b) =>
+        DEBT_PRIORITY_ORDER[(a.priority || 'normal') as DebtPriority] -
+        DEBT_PRIORITY_ORDER[(b.priority || 'normal') as DebtPriority],
+    ),
+    ...closedRecords.sort(
+      (a, b) =>
+        DEBT_PRIORITY_ORDER[(a.priority || 'normal') as DebtPriority] -
+        DEBT_PRIORITY_ORDER[(b.priority || 'normal') as DebtPriority],
+    ),
+  ]
   const filteredPotentialDebts = potentialDebts.filter(potentialDebtActiveInMonth)
 
   const totalDebt = filteredRecords.reduce((sum, r) => {
@@ -745,20 +805,20 @@ export default function DebtsPage() {
     <div className="triptych-container relative flex w-full h-[calc(100vh-var(--header-height))] mt-[var(--header-height)] overflow-hidden">
       <main className="center-content flex-1 flex flex-row items-start overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out p-6 gap-6">
         {/* Форма — слева, 50% ширины */}
-        <section className="w-1/2 min-w-0 shrink-0 bg-white rounded-xl p-6 shadow-sm overflow-y-auto">
-          <h1 className="m-0 mb-2 text-2xl text-gray-800">
+        <section className="w-full lg:w-1/2 min-w-0 lg:shrink-0 bg-white rounded-xl p-4 sm:p-6 shadow-sm lg:overflow-y-auto">
+          <h1 className="m-0 mb-2 t-page-title">
             Долги и платежи — Обзор за {MONTH_NAMES[month - 1]} {year}
           </h1>
-          <p className="m-0 mb-6 text-gray-500 text-[0.95rem]">
+          <p className="m-0 mb-6 text-gray-500 text-sm">
             Долги: сумма, кто кому должен, дата отдачи. Платежи: подписки и сервисы (не долг, можно отменить).
           </p>
 
           {/* Табы */}
-          <div className="flex gap-1 mb-6 border-b border-gray-200">
+          <div className="flex gap-1 mb-6 border-b border-gray-200 x-scroll-strip">
             <button
               type="button"
               onClick={() => setActiveTab('debts')}
-              className={`px-4 py-2.5 text-sm font-medium rounded-t-md transition-colors -mb-px ${
+              className={`px-4 py-2.5 text-sm font-medium rounded-t-md transition-colors -mb-px shrink-0 whitespace-nowrap ${
                 activeTab === 'debts'
                   ? 'bg-white border border-gray-200 border-b-white text-gray-800'
                   : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
@@ -769,7 +829,7 @@ export default function DebtsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('payments')}
-              className={`px-4 py-2.5 text-sm font-medium rounded-t-md transition-colors -mb-px ${
+              className={`px-4 py-2.5 text-sm font-medium rounded-t-md transition-colors -mb-px shrink-0 whitespace-nowrap ${
                 activeTab === 'payments'
                   ? 'bg-white border border-gray-200 border-b-white text-gray-800'
                   : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
@@ -780,7 +840,7 @@ export default function DebtsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('potential')}
-              className={`px-4 py-2.5 text-sm font-medium rounded-t-md transition-colors -mb-px ${
+              className={`px-4 py-2.5 text-sm font-medium rounded-t-md transition-colors -mb-px shrink-0 whitespace-nowrap ${
                 activeTab === 'potential'
                   ? 'bg-white border border-gray-200 border-b-white text-gray-800'
                   : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
@@ -792,7 +852,7 @@ export default function DebtsPage() {
 
           {activeTab === 'debts' && (
             <>
-          <h2 className="mt-0 mb-3 text-[1.15rem] text-gray-800">Добавить долг</h2>
+          <h2 className="mt-0 mb-3 t-section-title">Добавить долг</h2>
           <form
             className="flex flex-col gap-4 mb-8"
             onSubmit={handleSubmit}
@@ -846,7 +906,7 @@ export default function DebtsPage() {
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-gray-600">Приоритетность</span>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -885,7 +945,7 @@ export default function DebtsPage() {
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-gray-600">График платежей</span>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -964,7 +1024,7 @@ export default function DebtsPage() {
             <h3 className="m-0 mb-4 text-base font-semibold text-gray-600">Таблица долгов</h3>
             {loading ? (
               <p className="m-0 text-gray-500">Загрузка…</p>
-            ) : filteredRecords.length === 0 ? (
+            ) : displayRecords.length === 0 ? (
               <p className="m-0 text-gray-500">Пока нет записей. Добавьте первый долг.</p>
             ) : (
               <div className="overflow-x-auto">
@@ -981,20 +1041,28 @@ export default function DebtsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...filteredRecords]
-                      .sort(
-                        (a, b) =>
-                          DEBT_PRIORITY_ORDER[(a.priority || 'normal') as DebtPriority] -
-                          DEBT_PRIORITY_ORDER[(b.priority || 'normal') as DebtPriority],
-                      )
-                      .map((r) => {
+                    {displayRecords.map((r) => {
                         const p = (r.priority || 'normal') as DebtPriority
                         const monthsPaid = r.isMonthlyPayment ? getMonthsPaid(r.returnDate || r.createdAt) : 0
                         const { displayAmount, monthlyTotal } = getDebtDisplayAmount(r, monthsPaid)
+                        const isClosed = Boolean(r.closed)
                         return (
-                      <tr key={r.id}>
-                        <td className="font-medium text-red-600">−{formatAmount(displayAmount)} €</td>
-                        <td>{r.who}</td>
+                      <tr
+                        key={r.id}
+                        className={isClosed ? 'bg-gray-50/80 opacity-75' : undefined}
+                      >
+                        <td className={`font-medium ${isClosed ? 'text-gray-500 line-through' : 'text-red-600'}`}>
+                          −{formatAmount(displayAmount)} €
+                        </td>
+                        <td className={isClosed ? 'text-gray-500' : undefined}>
+                          {r.who}
+                          {isClosed && (
+                            <span className="ml-2 inline-flex items-center gap-1 text-green-600 text-xs font-medium" title="Платёж выполнен">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} />
+                              Закрыт
+                            </span>
+                          )}
+                        </td>
                         <td>
                           <span className="inline-flex items-center gap-1.5">
                             {DEBT_PRIORITY_LABELS[p]}
@@ -1007,16 +1075,24 @@ export default function DebtsPage() {
                         <td>{formatDate(r.returnDate)}</td>
                         <td>
                           {r.isMonthlyPayment && r.monthlyAmount != null ? (
-                            <span className="text-orange-600">{formatAmount(r.monthlyAmount)} €</span>
+                            <span className={isClosed ? 'text-gray-500' : 'text-orange-600'}>{formatAmount(r.monthlyAmount)} €</span>
                           ) : (
                             '—'
                           )}
                         </td>
-                        <td className="font-semibold text-red-600">
+                        <td className={`font-semibold ${isClosed ? 'text-gray-500 line-through' : 'text-red-600'}`}>
                           −{formatAmount(monthlyTotal)} €
                         </td>
                         <td>
                           <div className="flex gap-0.5 justify-end items-center">
+                          <button
+                            type="button"
+                            className={`p-1 cursor-pointer transition-colors ${isClosed ? 'text-green-600 hover:text-green-700' : 'text-gray-400 hover:text-green-600'}`}
+                            onClick={() => handleToggleClosed(r)}
+                            title={isClosed ? 'Открыть платёж снова' : 'Отметить платёж выполненным'}
+                          >
+                            <CheckCircle2 className="w-5 h-5" strokeWidth={2} />
+                          </button>
                           <button
                             type="button"
                             className="p-1 text-gray-500 hover:text-gray-700 cursor-pointer transition-colors"
@@ -1062,7 +1138,7 @@ export default function DebtsPage() {
 
           {activeTab === 'payments' && (
             <>
-          <h2 className="mt-0 mb-3 text-[1.15rem] text-gray-800">Планируемые платежи в следующем месяце</h2>
+          <h2 className="mt-0 mb-3 t-section-title">Планируемые платежи в следующем месяце</h2>
           <p className="m-0 mb-4 text-gray-500 text-sm">
             Подписки, сервисы — то, что вы точно будете платить. Не долг, можно отменить в любой момент.
           </p>
@@ -1117,7 +1193,7 @@ export default function DebtsPage() {
             </div>
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-gray-600">Приоритетность</span>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -1240,7 +1316,7 @@ export default function DebtsPage() {
 
           {activeTab === 'potential' && (
             <>
-          <h2 className="mt-0 mb-3 text-[1.15rem] text-gray-800">Потенциальный долг</h2>
+          <h2 className="mt-0 mb-3 t-section-title">Потенциальный долг</h2>
           <p className="m-0 mb-4 text-gray-500 text-sm">
             Вещи, которые можно и не платить. Не попадает в общий долг.
           </p>
@@ -1297,7 +1373,7 @@ export default function DebtsPage() {
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-gray-600">Приоритетность</span>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -1336,7 +1412,7 @@ export default function DebtsPage() {
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-gray-600">График платежей</span>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -1513,8 +1589,8 @@ export default function DebtsPage() {
         </section>
 
         {/* Правая колонка: Аналитика + Доход */}
-        <aside className="w-1/2 min-w-[280px] shrink-0 self-start flex flex-col gap-6">
-          <div className="bg-gray-100 rounded-xl p-6 border border-gray-300">
+        <aside className="w-full lg:w-1/2 lg:min-w-[280px] lg:shrink-0 self-start flex flex-col gap-6">
+          <div className="bg-gray-100 rounded-xl p-4 sm:p-6 border border-gray-300">
             <h3 className="m-0 mb-4 text-sm font-semibold text-gray-600">Аналитика</h3>
             <div className="flex flex-row flex-wrap gap-8 items-start">
               <div className="flex flex-col gap-0.5">
@@ -1558,7 +1634,7 @@ export default function DebtsPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-100">
             <h3 className="m-0 mb-4 text-sm font-semibold text-gray-600">Доход</h3>
             <p className="m-0 mb-4 text-gray-500 text-xs">
               Планируемые доходы за {MONTH_NAMES[month - 1]} {year}. Укажите день получения.
@@ -1663,7 +1739,7 @@ export default function DebtsPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-100">
             <h3 className="m-0 mb-4 text-sm font-semibold text-gray-600">Желаемые расходы</h3>
             <p className="m-0 mb-4 text-gray-500 text-xs">
               Деньги, которые хотелось бы потратить в будущем. Дата опциональна. Можно прожить и без этого.
@@ -1731,7 +1807,7 @@ export default function DebtsPage() {
               </div>
               <div className="flex flex-col gap-2">
                 <span className="text-sm font-medium text-gray-600">Приоритет</span>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="radio"

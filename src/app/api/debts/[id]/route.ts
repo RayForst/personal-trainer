@@ -36,6 +36,8 @@ export async function PATCH(
       body.monthlyAmount != null && body.monthlyAmount !== ''
         ? Number(body.monthlyAmount)
         : null
+    const closed = body.closed === true || body.closed === 'true'
+    const closedAt = closed ? (body.closedAt || new Date().toISOString().slice(0, 10)) : null
 
     if (amount == null || Number.isNaN(amount) || amount <= 0) {
       return NextResponse.json(
@@ -74,6 +76,8 @@ export async function PATCH(
           isMonthlyPayment && monthlyAmount != null
             ? Math.round(monthlyAmount * 100) / 100
             : undefined,
+        closed,
+        closedAt: closed ? closedAt : null,
       },
     })
 

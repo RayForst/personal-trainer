@@ -160,8 +160,10 @@ export async function GET(request: NextRequest) {
       isMonthlyPayment?: boolean
       monthlyAmount?: number | null
       amount?: number
+      closed?: boolean
     }) => {
       if (!filterByMonth) return true
+      if (d.closed) return false
       if (d.isMonthlyPayment && d.monthlyAmount != null) {
         const startDate = d.returnDate || d.createdAt
         if (!startDate) return true
@@ -209,6 +211,7 @@ export async function GET(request: NextRequest) {
       createdAt?: string
       isMonthlyPayment?: boolean
       monthlyAmount?: number | null
+      closed?: boolean
     }>
     const filteredDebts = filterByMonth ? debts.filter(debtActiveInMonth) : debts
     const totalDebt = filteredDebts.reduce((sum, d) => {

@@ -10,7 +10,7 @@ import 'dotenv/config'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
 
-const CATEGORY_MAP: Record<string, string> = {
+const CATEGORY_MAP: Record<string, 'ui' | 'react' | 'redux' | 'git' | 'gamedev'> = {
   React: 'react',
   Redux: 'redux',
   Git: 'git',

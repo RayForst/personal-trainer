@@ -14,6 +14,7 @@ import { WorkoutTemplates } from './collections/WorkoutTemplates'
 import { Goals } from './collections/Goals'
 import { GoalActivityRecords } from './collections/GoalActivityRecords'
 import { Exercises } from './collections/Exercises'
+import { MuscleGroups } from './collections/MuscleGroups'
 import { BodyState } from './collections/BodyState'
 import { BodyFat } from './collections/BodyFat'
 import { BodyMeasurements } from './collections/BodyMeasurements'
@@ -35,7 +36,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Workouts, WorkoutTemplates, Goals, GoalActivityRecords, Exercises, BodyState, BodyFat, BodyMeasurements, BodyPhotos, Debts, PotentialDebts, PlannedPayments, DesiredExpenses, Incomes, Courses],
+  collections: [Users, Media, Workouts, WorkoutTemplates, Goals, GoalActivityRecords, Exercises, MuscleGroups, BodyState, BodyFat, BodyMeasurements, BodyPhotos, Debts, PotentialDebts, PlannedPayments, DesiredExpenses, Incomes, Courses],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

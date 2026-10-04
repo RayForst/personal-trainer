@@ -43,6 +43,14 @@ export const WorkoutTemplates: CollectionConfig = {
               label: 'Кардио (время)',
               value: 'cardio',
             },
+            {
+              label: 'Техника (повторы/удары + время раунда)',
+              value: 'technique',
+            },
+            {
+              label: 'ЛФК (повторы + удержание)',
+              value: 'lfk',
+            },
           ],
           defaultValue: 'strength',
         },
@@ -59,7 +67,8 @@ export const WorkoutTemplates: CollectionConfig = {
           label: 'Повторения (например: 10-12)',
           admin: {
             condition: (data, siblingData) => {
-              return siblingData?.exerciseType === 'strength'
+              const t = siblingData?.exerciseType
+              return t === 'strength' || t === 'technique' || t === 'lfk'
             },
           },
         },
@@ -79,7 +88,8 @@ export const WorkoutTemplates: CollectionConfig = {
           label: 'Время (например: 30 мин)',
           admin: {
             condition: (data, siblingData) => {
-              return siblingData?.exerciseType === 'cardio'
+              const t = siblingData?.exerciseType
+              return t === 'cardio' || t === 'technique' || t === 'lfk'
             },
           },
         },

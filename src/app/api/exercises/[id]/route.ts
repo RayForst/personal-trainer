@@ -28,7 +28,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const updateData: any = {
       name: body.name,
       exerciseType: body.exerciseType || 'strength',
-      muscleGroup: body.muscleGroup || null,
+      muscleGroups: Array.isArray(body.muscleGroups) ? body.muscleGroups : [],
       description: body.description || null,
       notes: body.notes || null,
     }

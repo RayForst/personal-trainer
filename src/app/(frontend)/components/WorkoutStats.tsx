@@ -20,6 +20,8 @@ interface WorkoutStats {
   exerciseCount: number // Количество упражнений
   strengthExercises: number // Количество силовых упражнений
   cardioExercises: number // Количество кардио упражнений
+  techniqueExercises: number // Количество упражнений «техника» (удары/повторы × раунды)
+  lfkExercises: number // Количество упражнений ЛФК (повторы / удержание)
 }
 
 // Расширенный тип для цели с информацией об активности
@@ -87,6 +89,22 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
     let exerciseCount = 0
     let strengthExercises = 0
     let cardioExercises = 0
+    let techniqueExercises = 0
+    let lfkExercises = 0
+
+    // "мм:сс" / "чч:мм:сс" / число (≤300 — секунды, иначе минуты) → минуты
+    const parseDurationMinutes = (raw: string): number => {
+      const durationStr = raw.trim()
+      if (durationStr.includes(':')) {
+        const parts = durationStr.split(':').map(Number)
+        if (parts.length === 2) return parts[0] + (parts[1] || 0) / 60
+        if (parts.length === 3) return parts[0] * 60 + parts[1] + (parts[2] || 0) / 60
+        return 0
+      }
+      const num = parseFloat(durationStr)
+      if (isNaN(num)) return 0
+      return num <= 300 ? num / 60 : num
+    }
 
     workouts.forEach((workout) => {
       workout.exercises?.forEach((exercise) => {
@@ -107,41 +125,27 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
               maxReps = Math.max(maxReps, reps)
             }
           })
+        } else if (exercise.exerciseType === 'technique' || exercise.exerciseType === 'lfk') {
+          // Техника / ЛФК: повторы идут в счёт повторов, раунды/удержание — во время
+          if (exercise.exerciseType === 'lfk') lfkExercises++
+          else techniqueExercises++
+
+          exercise.sets?.forEach((set) => {
+            const reps = parseInt(set.reps || '') || 0
+            const minutes = set.duration ? parseDurationMinutes(set.duration) : 0
+            if (reps > 0 || minutes > 0) {
+              totalSets++
+              totalReps += reps
+              maxReps = Math.max(maxReps, reps)
+              totalDuration += minutes
+            }
+          })
         } else if (exercise.exerciseType === 'cardio') {
           cardioExercises++
 
           exercise.sets?.forEach((set) => {
             if (set.duration) {
-              const durationStr = set.duration.trim()
-              let minutes = 0
-
-              if (durationStr.includes(':')) {
-                // Формат "мм:сс" или "чч:мм:сс"
-                const parts = durationStr.split(':').map(Number)
-                if (parts.length === 2) {
-                  // мм:сс
-                  minutes = parts[0] + (parts[1] || 0) / 60
-                } else if (parts.length === 3) {
-                  // чч:мм:сс
-                  minutes = parts[0] * 60 + parts[1] + (parts[2] || 0) / 60
-                }
-              } else {
-                // Просто число - определяем формат по значению
-                // Логика: если число <= 300, считаем секундами (разумный максимум для одного подхода)
-                // Если больше 300, считаем минутами (длительные кардио сессии)
-                const num = parseFloat(durationStr)
-                if (!isNaN(num)) {
-                  if (num <= 300) {
-                    // Секунды -> минуты
-                    minutes = num / 60
-                  } else {
-                    // Уже минуты
-                    minutes = num
-                  }
-                }
-              }
-
-              totalDuration += minutes
+              totalDuration += parseDurationMinutes(set.duration)
               totalSets++
             }
           })
@@ -159,25 +163,31 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
       exerciseCount,
       strengthExercises,
       cardioExercises,
+      techniqueExercises,
+      lfkExercises,
     }
   }
 
   const stats = calculateStats(workouts)
 
-  const cardSize = compact ? 'w-24 h-24' : 'w-40 h-40'
-  const cardPadding = compact ? 'p-2' : 'p-4'
+  // compact: 4 плитки в ряд от ширины контейнера (а не жёсткие 96px)
+  const cardSize = compact ? 'w-[calc(25%-0.3rem)] min-w-[70px] h-auto aspect-square' : 'w-40 h-40'
+  const cardPadding = compact ? 'p-1.5' : 'p-4'
   const valueSize = compact ? 'text-base' : 'text-2xl'
-  const labelSize = compact ? 'text-xs' : 'text-sm'
+  const labelSize = compact ? 'text-[10px] leading-tight' : 'text-sm'
 
   const statCard = `${cardSize} flex flex-col justify-center rounded-lg ${cardPadding} text-center border border-gray-200 bg-gray-50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`
-  const statCardPrimary = `${cardSize} flex flex-col justify-center rounded-lg ${cardPadding} text-center border-none bg-gradient-to-br from-indigo-500 to-purple-600 text-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`
+  const statCardPrimary = `${cardSize} flex flex-col justify-center rounded-lg ${cardPadding} text-center border-none bg-gradient-to-br from-[#46f08a] to-[#1e5c38] text-[#05100a] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`
 
   if (!selectedDate) return null
 
   return (
     <section className={compact ? '' : 'bg-white rounded-xl p-6 shadow-sm'}>
       <h2 className={`m-0 text-gray-800 ${compact ? 'text-sm font-semibold mb-2' : 'text-2xl mb-6'}`}>
-        Статистика дня <span className={compact ? 'text-xs text-gray-500 font-normal' : 'text-sm text-gray-500 font-normal'}>({formatDate(selectedDate)})</span>
+        Статистика дня{' '}
+        {!compact && (
+          <span className="text-sm text-gray-500 font-normal">({formatDate(selectedDate)})</span>
+        )}
       </h2>
       <div className={`flex flex-wrap ${compact ? 'gap-1.5' : 'gap-2'}`}>
         <div className={statCardPrimary}>
@@ -230,6 +240,20 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
           <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.cardioExercises}</div>
           <div className={`${labelSize} text-gray-600 opacity-80`}>кардио</div>
         </div>
+
+        {stats.techniqueExercises > 0 && (
+          <div className={statCard}>
+            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.techniqueExercises}</div>
+            <div className={`${labelSize} text-gray-600 opacity-80`}>техника</div>
+          </div>
+        )}
+
+        {stats.lfkExercises > 0 && (
+          <div className={statCard}>
+            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.lfkExercises}</div>
+            <div className={`${labelSize} text-gray-600 opacity-80`}>лфк</div>
+          </div>
+        )}
 
         {/* Отображение целей */}
         {goals.map((goal) => {

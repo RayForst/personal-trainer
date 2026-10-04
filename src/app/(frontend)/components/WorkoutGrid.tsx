@@ -9,6 +9,36 @@ interface WorkoutGridProps {
   onDaySelect: (date: string) => void
 }
 
+// Цвет фона — только по реальным тренировкам (пропуски не закрашивают плитку).
+// Экспортируется: используется и мини-картой на главном экране (MiniHeatmap).
+export const getIntensityColor = (workouts: Workout[]) => {
+  const workoutCount = workouts.filter((workout) => !workout.isSkip).length
+  if (workoutCount === 0) return '#12301e'
+  if (workoutCount === 1) return '#1e5c38'
+  if (workoutCount === 2) return '#2f9e64'
+  if (workoutCount === 3) return '#46f08a'
+  return '#b7ffd6'
+}
+
+// Цвет фона для пропуска (заливка квадратика)
+export const getSkipBackgroundColor = (workouts: Workout[]): string => {
+  const skipWorkouts = workouts.filter((workout) => workout.isSkip)
+  if (skipWorkouts.length === 0) return '#12301e'
+  const skipColor = skipWorkouts[0].skipColor
+  switch (skipColor) {
+    case 'blue':
+      return '#2c5f8a'
+    case 'red':
+      return '#a03d33'
+    case 'orange':
+      return '#a86a26'
+    case 'yellow':
+      return '#8f7d2e'
+    default:
+      return '#2c5f8a'
+  }
+}
+
 export default function WorkoutGrid({ workouts, onDaySelect }: WorkoutGridProps) {
   // Создаем карту тренировок по датам
   const workoutsByDate = new Map<string, Workout[]>()
@@ -41,8 +71,11 @@ export default function WorkoutGrid({ workouts, onDaySelect }: WorkoutGridProps)
     }
   })
 
-  // Генерируем последние 365 дней
+  // Генерируем последние 365 дней.
+  // Стартуем с ПОЛУДНЯ: при генерации от ночного времени перевод часов (DST)
+  // схлопывал два соседних дня в одну UTC-дату → дубликат key / пропавший день.
   const today = new Date()
+  today.setHours(12, 0, 0, 0)
   const days: Array<{ date: string; workouts: Workout[]; hasWorkouts: boolean }> = []
 
   for (let i = 364; i >= 0; i--) {
@@ -86,35 +119,6 @@ export default function WorkoutGrid({ workouts, onDaySelect }: WorkoutGridProps)
       }
     },
   )
-
-  // Цвет фона — только по реальным тренировкам (пропуски не закрашивают плитку)
-  const getIntensityColor = (workouts: Workout[]) => {
-    const workoutCount = workouts.filter((workout) => !workout.isSkip).length
-    if (workoutCount === 0) return '#ebedf0'
-    if (workoutCount === 1) return '#c6e48b'
-    if (workoutCount === 2) return '#7bc96f'
-    if (workoutCount === 3) return '#239a3b'
-    return '#196127'
-  }
-
-  // Цвет фона для пропуска (заливка квадратика)
-  const getSkipBackgroundColor = (workouts: Workout[]): string => {
-    const skipWorkouts = workouts.filter((workout) => workout.isSkip)
-    if (skipWorkouts.length === 0) return '#ebedf0'
-    const skipColor = skipWorkouts[0].skipColor
-    switch (skipColor) {
-      case 'blue':
-        return '#b3d7ff'
-      case 'red':
-        return '#e57373'
-      case 'orange':
-        return '#ffb74d'
-      case 'yellow':
-        return '#fff3cd'
-      default:
-        return '#b3d7ff'
-    }
-  }
 
   // Есть ли и пропуск, и тренировки в один день — тогда делим ячейку на два сектора
   const hasBothSkipAndWorkout = (workouts: Workout[]) => {
@@ -200,7 +204,7 @@ export default function WorkoutGrid({ workouts, onDaySelect }: WorkoutGridProps)
                 return (
                   <div
                     key={`${day.date}-${dayIndex}`}
-                    className="w-16 h-16 min-w-16 min-h-16 rounded-sm overflow-hidden transition-all duration-200 outline-none shrink-0 cursor-pointer hover:shadow-[inset_0_0_0_2px_#dc3545] flex flex-col"
+                    className="w-16 h-16 min-w-16 min-h-16 rounded-sm overflow-hidden transition-all duration-200 outline-none shrink-0 cursor-pointer hover:shadow-[inset_0_0_0_2px_rgba(70,240,138,0.9)] flex flex-col"
                     title={getTooltipText(day)}
                     onClick={() => onDaySelect(day.date)}
                   >

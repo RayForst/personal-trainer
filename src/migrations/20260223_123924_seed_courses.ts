@@ -18,7 +18,7 @@ const COURSES_TO_SEED = [
   { title: 'Try this 3D Animation Trick on your Portfolio', category: 'ui', duration: '5:26', status: 'planned' as const, source: 'Design Course', link: 'https://youtu.be/Ds5J0PFwsxs', backgroundImageUrl: 'https://learn.microsoft.com/training/achievements/aspnetcore/microservices-devops-aspnet-core-social.png' },
   { title: 'С чего начать делать игры', category: 'gamedev', duration: '5:26', status: 'completed' as const, source: 'Кэп Скай', link: 'https://youtu.be/K1ZzX-UOr08', backgroundImageUrl: 'https://xakep.ru/wp-content/uploads/2015/08/game-e.png', description: 'Советует не усложнять. Как первый движок - Юнити, а не Анрил Энжайн из-за легкости освоения. Как 3д - блендер, но лучше пиксель арт и 2д. Язык юнити C#' },
   { title: 'Учим Unity за 1 час! #От Профессионала', category: 'gamedev', duration: '1:59:23', status: 'planned' as const, source: 'Хауди Хо™ - Просто о мире IT!', link: 'https://youtu.be/nRGOW9O7ARk', backgroundImageUrl: 'https://xakep.ru/wp-content/uploads/2015/08/game-e.png' },
-]
+] as const
 
 export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
   const existing = await payload.find({

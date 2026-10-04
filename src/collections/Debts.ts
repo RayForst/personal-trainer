@@ -73,5 +73,27 @@ export const Debts: CollectionConfig = {
         condition: (data) => data?.isMonthlyPayment === true,
       },
     },
+    {
+      name: 'closed',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Платёж выполнен (закрыт)',
+      admin: {
+        description: 'Все обязательства по долгу выполнены, платёж считается закрытым',
+      },
+    },
+    {
+      name: 'closedAt',
+      type: 'date',
+      required: false,
+      label: 'Дата закрытия',
+      admin: {
+        date: {
+          pickerAppearance: 'dayOnly',
+        },
+        description: 'Когда долг был закрыт (заполняется автоматически)',
+        condition: (data) => data?.closed === true,
+      },
+    },
   ],
 }

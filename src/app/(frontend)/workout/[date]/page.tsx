@@ -57,7 +57,7 @@ export default async function WorkoutDayPage({ params }: PageProps) {
           href="/"
           className="text-blue-600 no-underline font-medium mb-4 inline-block transition-colors hover:text-blue-700 hover:underline"
         >
-          ← Назад к дневнику
+          ← Назад к терминалу
         </Link>
         <h1 className="text-3xl m-0 text-gray-800">Тренировки за {formatDate(date)}</h1>
       </div>

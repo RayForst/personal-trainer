@@ -2,6 +2,7 @@ import { getPayload } from 'payload'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import config from '@/payload.config'
+import { normalizeExerciseRef } from '@/lib/exercises'
 
 async function checkAuth(): Promise<boolean> {
   try {
@@ -68,6 +69,8 @@ export async function POST(request: NextRequest) {
       workoutData.exercises =
         body.exercises?.map((exercise: any) => ({
           ...exercise,
+          // Связь со справочником: принимаем и id, и populated-объект; пусто → null
+          exercise: normalizeExerciseRef(exercise.exercise),
           exerciseType: exercise.exerciseType || 'strength',
         })) || []
       workoutData.duration = body.duration ? parseInt(body.duration) : null

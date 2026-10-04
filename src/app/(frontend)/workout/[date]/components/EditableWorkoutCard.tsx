@@ -14,9 +14,16 @@ import {
   ChevronRight,
   ChevronDown,
 } from 'lucide-react'
-import type { Workout } from '@/payload-types'
+import type { Workout, Exercise } from '@/payload-types'
 import { showToast } from '@/lib/toast'
+import {
+  getExerciseRefId,
+  displayExerciseName,
+  EXERCISE_TYPES,
+  type ExerciseType,
+} from '@/lib/exercises'
 import { confirmAction } from '@/app/(frontend)/components/ConfirmDialog'
+import ExercisePicker from '@/app/(frontend)/components/ExercisePicker'
 import CopyWorkoutModal from './CopyWorkoutModal'
 
 interface EditableWorkoutCardProps {
@@ -38,6 +45,18 @@ export default function EditableWorkoutCard({
   const [isDeleting, setIsDeleting] = useState(false)
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false)
   const [isCopying, setIsCopying] = useState(false)
+
+  // Заметки к подходу нужны редко — по умолчанию свёрнуты, раскрываются
+  // кнопкой. Ключ: `${индекс упражнения}:${индекс подхода}`.
+  const [openNotes, setOpenNotes] = useState<Set<string>>(new Set())
+  const toggleNotes = (exerciseIndex: number, setIndex: number) =>
+    setOpenNotes((prev) => {
+      const key = `${exerciseIndex}:${setIndex}`
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
 
   const hasExpandableContent =
     (editedWorkout.exercises?.length ?? 0) > 0 || !!editedWorkout.notes
@@ -186,6 +205,7 @@ export default function EditableWorkoutCard({
         name: editedWorkout.name,
         date: targetDate,
         exercises: (editedWorkout.exercises || []).map((ex) => ({
+          exercise: getExerciseRefId(ex.exercise),
           name: ex.name,
           exerciseType: ex.exerciseType || 'strength',
           sets: (ex.sets || []).map((set) => ({
@@ -230,6 +250,7 @@ export default function EditableWorkoutCard({
 
   const addExercise = () => {
     const newExercise = {
+      exercise: null,
       name: '',
       exerciseType: 'strength' as const,
       sets: [{ reps: '', weight: '', duration: '', distance: '', notes: '' }],
@@ -261,6 +282,18 @@ export default function EditableWorkoutCard({
       ...editedWorkout,
       exercises: newExercises,
     })
+  }
+
+  /** Выбрано упражнение справочника: id + имя + тип одним махом */
+  const selectCatalogExercise = (exerciseIndex: number, ex: Exercise) => {
+    const newExercises = [...(editedWorkout.exercises || [])]
+    newExercises[exerciseIndex] = {
+      ...newExercises[exerciseIndex],
+      exercise: ex.id,
+      name: ex.name,
+      exerciseType: (ex.exerciseType || 'strength') as ExerciseType,
+    }
+    setEditedWorkout({ ...editedWorkout, exercises: newExercises })
   }
 
   const addSet = (exerciseIndex: number) => {
@@ -297,16 +330,42 @@ export default function EditableWorkoutCard({
   const updateSet = (exerciseIndex: number, setIndex: number, field: string, value: string) => {
     const newExercises = [...(editedWorkout.exercises || [])]
     const exercise = newExercises[exerciseIndex]
-    if (exercise.sets && exercise.sets[setIndex]) {
-      exercise.sets[setIndex] = {
-        ...exercise.sets[setIndex],
-        [field]: value,
-      }
-    }
+    if (!exercise?.sets?.[setIndex]) return
+
+    const nextSets = exercise.sets.map((set, j) =>
+      j === setIndex ? { ...set, [field]: value } : set,
+    )
+    newExercises[exerciseIndex] = { ...exercise, sets: nextSets }
     setEditedWorkout({
       ...editedWorkout,
       exercises: newExercises,
     })
+  }
+
+  /**
+   * Заполнить поле значением из строки setIndex:
+   *  - direction 'down' — во все подходы ниже (обычный случай: вес одинаков)
+   *  - direction 'up'   — во все подходы выше (дроп-сет: вес тает к концу,
+   *                       удобно заполнить с последней строки вверх)
+   */
+  const fillSetField = (
+    exerciseIndex: number,
+    setIndex: number,
+    field: 'reps' | 'weight' | 'duration' | 'distance',
+    direction: 'down' | 'up',
+  ) => {
+    const newExercises = [...(editedWorkout.exercises || [])]
+    const exercise = newExercises[exerciseIndex]
+    if (!exercise?.sets?.length) return
+
+    const value = (exercise.sets[setIndex] as Record<string, any>)?.[field] ?? ''
+    const nextSets = exercise.sets.map((set, j) => {
+      const inRange = direction === 'down' ? j > setIndex : j < setIndex
+      return inRange ? { ...set, [field]: value } : set
+    })
+
+    newExercises[exerciseIndex] = { ...exercise, sets: nextSets }
+    setEditedWorkout({ ...editedWorkout, exercises: newExercises })
   }
 
   const isCollapsed = !isEditing && !isExpanded && hasExpandableContent
@@ -589,14 +648,15 @@ export default function EditableWorkoutCard({
                             >
                               <div className="exercise-header">
                                 <span className="drag-handle">⋮⋮</span>
-                                <input
-                                  type="text"
+                                <ExercisePicker
                                   value={exercise.name}
-                                  onChange={(e) =>
-                                    updateExercise(exerciseIndex, 'name', e.target.value)
+                                  exerciseId={getExerciseRefId(exercise.exercise)}
+                                  onNameChange={(name) =>
+                                    updateExercise(exerciseIndex, 'name', name)
                                   }
-                                  placeholder="Название упражнения"
-                                  className="exercise-name-input"
+                                  onSelect={(ex) => selectCatalogExercise(exerciseIndex, ex)}
+                                  onUnlink={() => updateExercise(exerciseIndex, 'exercise', null)}
+                                  currentType={exercise.exerciseType}
                                 />
                                 <button
                                   type="button"
@@ -610,114 +670,185 @@ export default function EditableWorkoutCard({
                               <div className="exercise-type">
                                 <label>Тип упражнения:</label>
                                 <div className="radio-group">
-                                  <label className="radio-label">
-                                    <input
-                                      type="radio"
-                                      name={`exerciseType-${exerciseIndex}`}
-                                      value="strength"
-                                      checked={exercise.exerciseType === 'strength'}
-                                      onChange={(e) =>
-                                        updateExercise(
-                                          exerciseIndex,
-                                          'exerciseType',
-                                          e.target.value,
-                                        )
-                                      }
-                                    />
-                                    <span>Силовое</span>
-                                  </label>
-                                  <label className="radio-label">
-                                    <input
-                                      type="radio"
-                                      name={`exerciseType-${exerciseIndex}`}
-                                      value="cardio"
-                                      checked={exercise.exerciseType === 'cardio'}
-                                      onChange={(e) =>
-                                        updateExercise(
-                                          exerciseIndex,
-                                          'exerciseType',
-                                          e.target.value,
-                                        )
-                                      }
-                                    />
-                                    <span>Кардио</span>
-                                  </label>
+                                  {EXERCISE_TYPES.map((t) => (
+                                    <label key={t.value} className="radio-label">
+                                      <input
+                                        type="radio"
+                                        name={`exerciseType-${exerciseIndex}`}
+                                        value={t.value}
+                                        checked={exercise.exerciseType === t.value}
+                                        onChange={(e) =>
+                                          updateExercise(
+                                            exerciseIndex,
+                                            'exerciseType',
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                      <span>{t.label}</span>
+                                    </label>
+                                  ))}
                                 </div>
                               </div>
 
                               <div className="sets">
-                                {(exercise.sets || []).map((set, setIndex) => (
+                                {(exercise.sets || []).map((set, setIndex) => {
+                                  const sets = exercise.sets || []
+                                  // Последняя строка заполняет ВВЕРХ (дроп-сет: вес тает),
+                                  // остальные — вниз
+                                  const fillUp = sets.length > 1 && setIndex === sets.length - 1
+                                  const dir: 'up' | 'down' = fillUp ? 'up' : 'down'
+                                  const fillTitle = fillUp ? 'Заполнить вверх' : 'Заполнить вниз'
+                                  const fillArrow = fillUp ? '↑' : '↓'
+                                  const notesKey = `${exerciseIndex}:${setIndex}`
+                                  const fillBtn = (
+                                    field: 'reps' | 'weight' | 'duration' | 'distance',
+                                  ) => (
+                                    <button
+                                      type="button"
+                                      className="fill-down-btn"
+                                      onClick={() =>
+                                        fillSetField(exerciseIndex, setIndex, field, dir)
+                                      }
+                                      title={fillTitle}
+                                      disabled={sets.length < 2}
+                                    >
+                                      <span aria-hidden>{fillArrow}</span>
+                                    </button>
+                                  )
+
+                                  return (
                                   <div key={setIndex} className="set-row">
-                                    <span className="set-number">Подход {setIndex + 1}:</span>
+                                    <span className="set-number">
+                                      <span className="set-num-word">Подход </span>
+                                      {setIndex + 1}
+                                      <span className="set-num-word">:</span>
+                                    </span>
 
                                     {exercise.exerciseType === 'strength' ? (
                                       <>
-                                        <input
-                                          type="text"
-                                          placeholder="Повторения"
-                                          value={set.reps || ''}
-                                          onChange={(e) =>
-                                            updateSet(
-                                              exerciseIndex,
-                                              setIndex,
-                                              'reps',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                        <input
-                                          type="text"
-                                          placeholder="Вес (кг)"
-                                          value={set.weight || ''}
-                                          onChange={(e) =>
-                                            updateSet(
-                                              exerciseIndex,
-                                              setIndex,
-                                              'weight',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
+                                        <div className="set-input-with-fill">
+                                          <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            placeholder="Повторения"
+                                            value={set.reps || ''}
+                                            onChange={(e) =>
+                                              updateSet(
+                                                exerciseIndex,
+                                                setIndex,
+                                                'reps',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                          {fillBtn('reps')}
+                                        </div>
+                                        <div className="set-input-with-fill">
+                                          <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            placeholder="Вес (кг)"
+                                            value={set.weight || ''}
+                                            onChange={(e) =>
+                                              updateSet(
+                                                exerciseIndex,
+                                                setIndex,
+                                                'weight',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                          {fillBtn('weight')}
+                                        </div>
+                                      </>
+                                    ) : exercise.exerciseType === 'technique' || exercise.exerciseType === 'lfk' ? (
+                                      <>
+                                        <div className="set-input-with-fill">
+                                          <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            placeholder={exercise.exerciseType === 'lfk' ? 'Повторы' : 'Повторы / удары'}
+                                            value={set.reps || ''}
+                                            onChange={(e) =>
+                                              updateSet(
+                                                exerciseIndex,
+                                                setIndex,
+                                                'reps',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                          {fillBtn('reps')}
+                                        </div>
+                                        <div className="set-input-with-fill">
+                                          <input
+                                            type="text"
+                                            placeholder={
+                                              exercise.exerciseType === 'lfk'
+                                                ? 'Удержание (мин:сек)'
+                                                : 'Раунд (мин:сек)'
+                                            }
+                                            value={set.duration || ''}
+                                            onChange={(e) =>
+                                              updateSet(
+                                                exerciseIndex,
+                                                setIndex,
+                                                'duration',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                          {fillBtn('duration')}
+                                        </div>
                                       </>
                                     ) : (
                                       <>
-                                        <input
-                                          type="text"
-                                          placeholder="Время (мин:сек)"
-                                          value={set.duration || ''}
-                                          onChange={(e) =>
-                                            updateSet(
-                                              exerciseIndex,
-                                              setIndex,
-                                              'duration',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                        <input
-                                          type="text"
-                                          placeholder="Дистанция (км)"
-                                          value={set.distance || ''}
-                                          onChange={(e) =>
-                                            updateSet(
-                                              exerciseIndex,
-                                              setIndex,
-                                              'distance',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
+                                        <div className="set-input-with-fill">
+                                          <input
+                                            type="text"
+                                            placeholder="Время (мин:сек)"
+                                            value={set.duration || ''}
+                                            onChange={(e) =>
+                                              updateSet(
+                                                exerciseIndex,
+                                                setIndex,
+                                                'duration',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                          {fillBtn('duration')}
+                                        </div>
+                                        <div className="set-input-with-fill">
+                                          <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            placeholder="Дистанция (км)"
+                                            value={set.distance || ''}
+                                            onChange={(e) =>
+                                              updateSet(
+                                                exerciseIndex,
+                                                setIndex,
+                                                'distance',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                          {fillBtn('distance')}
+                                        </div>
                                       </>
                                     )}
 
-                                    <input
-                                      type="text"
-                                      placeholder="Заметки"
-                                      value={set.notes || ''}
-                                      onChange={(e) =>
-                                        updateSet(exerciseIndex, setIndex, 'notes', e.target.value)
-                                      }
-                                    />
+                                    <button
+                                      type="button"
+                                      className={`notes-toggle ${set.notes ? 'has-notes' : ''}`}
+                                      onClick={() => toggleNotes(exerciseIndex, setIndex)}
+                                      title={set.notes ? `Заметка: ${set.notes}` : 'Добавить заметку'}
+                                      aria-label="Заметка к подходу"
+                                    >
+                                      ✎
+                                    </button>
 
                                     <button
                                       type="button"
@@ -726,8 +857,22 @@ export default function EditableWorkoutCard({
                                     >
                                       ×
                                     </button>
+
+                                    {(openNotes.has(notesKey) || set.notes) && (
+                                      <input
+                                        type="text"
+                                        className="set-notes-input"
+                                        placeholder="Заметка к подходу"
+                                        autoFocus={openNotes.has(notesKey)}
+                                        value={set.notes || ''}
+                                        onChange={(e) =>
+                                          updateSet(exerciseIndex, setIndex, 'notes', e.target.value)
+                                        }
+                                      />
+                                    )}
                                   </div>
-                                ))}
+                                  )
+                                })}
 
                                 <button
                                   type="button"
@@ -770,7 +915,7 @@ export default function EditableWorkoutCard({
                 return (
                   <div key={exerciseIndex} className="exercise">
                     <h3>
-                      {exercise.name}
+                      {displayExerciseName(exercise)}
                       {tonnage > 0 && (
                         <span className="exercise-tonnage"> - {tonnage.toLocaleString()} кг</span>
                       )}
@@ -789,6 +934,16 @@ export default function EditableWorkoutCard({
                             parts.push(`${set.weight} кг`)
                           }
                           setText = parts.join(' ')
+                        } else if (
+                          exercise.exerciseType === 'technique' ||
+                          exercise.exerciseType === 'lfk'
+                        ) {
+                          // Техника / ЛФК: «50 × 3:00» (повторы × раунд/удержание)
+                          const parts: string[] = []
+                          if (set.reps) parts.push(`${set.reps}`)
+                          const formattedDuration = formatDuration(set.duration)
+                          if (formattedDuration) parts.push(formattedDuration)
+                          setText = parts.join(' × ')
                         } else {
                           const parts: string[] = []
                           const formattedDuration = formatDuration(set.duration)

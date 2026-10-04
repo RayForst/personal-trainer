@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     const exerciseData: any = {
       name: body.name,
       exerciseType: body.exerciseType || 'strength',
-      muscleGroup: body.muscleGroup || null,
+      muscleGroups: Array.isArray(body.muscleGroups) ? body.muscleGroups : [],
       description: body.description || null,
       notes: body.notes || null,
     }
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     if (muscleGroup) {
       conditions.push({
-        muscleGroup: {
+        'muscleGroups.muscleGroup': {
           equals: muscleGroup,
         },
       })
@@ -94,7 +94,10 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const exercises = await payload.find(query)
+    const exercises = await payload.find({
+      ...query,
+      depth: 1,
+    })
 
     return NextResponse.json(exercises)
   } catch (error) {

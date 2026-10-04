@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import WorkoutGrid from './WorkoutGrid'
-import AddWorkoutForm from './AddWorkoutForm'
+import AddWorkoutModal from './AddWorkoutModal'
 import WorkoutList from '../workout/[date]/components/WorkoutList'
 import WorkoutStats from './WorkoutStats'
 import type { Workout } from '@/payload-types'
@@ -13,14 +13,33 @@ interface HomePageProps {
   recentWorkouts: Workout[]
   /** Встроенный режим — без внешней обёртки (для вкладок) */
   embedded?: boolean
+  /** Открыть модалку добавления сразу после монтирования (FAB со страницы состояния) */
+  autoOpenAdd?: boolean
+  /** Колбэк: модалка по autoOpenAdd открыта, флаг можно сбросить */
+  onAddOpened?: () => void
+  /** Данные изменились (добавили/удалили/скопировали) — родитель перезагружает историю */
+  onDataChanged?: () => void
 }
 
-export default function HomePage({ initialWorkouts, recentWorkouts, embedded = false }: HomePageProps) {
+export default function HomePage({
+  initialWorkouts,
+  recentWorkouts,
+  embedded = false,
+  autoOpenAdd = false,
+  onAddOpened,
+  onDataChanged,
+}: HomePageProps) {
   const router = useRouter()
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedDateWorkouts, setSelectedDateWorkouts] = useState<Workout[]>([])
   const [allWorkouts, setAllWorkouts] = useState<Workout[]>(initialWorkouts)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+
+  // Родитель перезагрузил историю → подхватываем свежий список
+  // (иначе стейт застывает на первом initialWorkouts и сетка не обновляется)
+  useEffect(() => {
+    setAllWorkouts(initialWorkouts)
+  }, [initialWorkouts])
 
   const handleDaySelect = async (date: string) => {
     setSelectedDate(date)
@@ -47,14 +66,14 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
     setIsAddModalOpen(false)
   }
 
+  // Автооткрытие модалки по флагу от родителя (FAB со страницы состояния).
+  // Флаг живёт в StatePage, поэтому переживает ремоунт HomePage при загрузке истории.
   useEffect(() => {
-    if (!isAddModalOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleCloseAddModal()
+    if (autoOpenAdd) {
+      setIsAddModalOpen(true)
+      onAddOpened?.()
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isAddModalOpen])
+  }, [autoOpenAdd, onAddOpened])
 
   const handleWorkoutUpdate = (updatedWorkout: Workout) => {
     // Обновляем тренировку в общем списке
@@ -106,11 +125,11 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
+    // Коротко: «вс, 12 июля» — длинный формат с годом разваливал шапку панели на мобиле
     return date.toLocaleDateString('ru-RU', {
-      year: 'numeric',
       month: 'long',
       day: 'numeric',
-      weekday: 'long',
+      weekday: 'short',
     })
   }
 
@@ -120,13 +139,13 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
       <main className="center-content flex-1 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
         {/* Сетка активности и тренировки за день: при выборе дня — две колонки 50/50 с плавной анимацией */}
         <section
-          className="bg-white rounded-xl p-8 shadow-sm flex flex-col md:flex-row gap-4 items-stretch w-full"
+          className="bg-white rounded-xl p-3 sm:p-8 shadow-sm flex flex-col md:flex-row gap-4 items-stretch w-full"
         >
           <div
             className={`min-w-0 flex flex-col transition-[flex-basis] duration-300 ease-out ${selectedDate ? 'basis-full md:basis-1/2' : 'basis-full'}`}
           >
             <div className="flex justify-between items-center mb-6 flex-wrap gap-4 shrink-0">
-              <h2 className="m-0">История тренировок</h2>
+              <h2 className="m-0 t-page-title">История тренировок</h2>
               <div className="flex gap-4 items-center">
                 <button
                   onClick={handleAddWorkoutClick}
@@ -144,7 +163,7 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
           >
             {selectedDate && (
               <div className="border border-gray-200 border-b-0 rounded-t-lg bg-white overflow-hidden flex flex-col flex-1 min-h-0">
-                <div className="flex items-center justify-between gap-4 py-3 px-4 bg-gray-50 border-b border-gray-200">
+                <div className="flex items-center justify-between gap-2 py-2 px-3 sm:py-3 sm:px-4 bg-gray-50 border-b border-gray-200">
                   <h3 className="m-0 text-base font-semibold text-gray-900">
                     Тренировки за день{' '}
                     <span className="text-sm text-gray-500 font-normal">
@@ -161,7 +180,7 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
                   {selectedDateWorkouts.length > 0 ? (
-                    <div className="p-4 min-h-0 flex-shrink-0">
+                    <div className="p-2 sm:p-4 min-h-0 flex-shrink-0">
                       <WorkoutList
                         initialWorkouts={selectedDateWorkouts}
                         onWorkoutUpdate={handleWorkoutUpdate}
@@ -174,7 +193,7 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
                       <p className="m-0">В этот день тренировок не было</p>
                     </div>
                   )}
-                  <div className="p-4 pt-0 flex-shrink-0 border-t border-gray-100 mt-2">
+                  <div className="p-2 pt-0 sm:p-4 sm:pt-0 flex-shrink-0 border-t border-gray-100 mt-2">
                     <WorkoutStats
                       workouts={selectedDateWorkouts}
                       selectedDate={selectedDate}
@@ -190,41 +209,17 @@ export default function HomePage({ initialWorkouts, recentWorkouts, embedded = f
 
       {/* Модалка Добавить тренировку */}
       {isAddModalOpen && (
-        <div
-          className="add-workout-modal-overlay fixed inset-0 bg-black/45 z-[1000] flex items-center justify-center p-4"
-          onClick={handleCloseAddModal}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-workout-modal-title"
-        >
-          <div
-            className="add-workout-modal bg-white rounded-xl shadow-2xl w-full max-w-[1080px] max-h-[calc(100vh-2rem)] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-center py-5 px-6 border-b border-gray-200 shrink-0">
-              <h2 id="add-workout-modal-title" className="m-0 text-xl text-gray-800">
-                Добавить тренировку
-              </h2>
-              <button
-                type="button"
-                onClick={handleCloseAddModal}
-                className="bg-transparent border-none text-2xl leading-none text-gray-500 cursor-pointer p-1 -m-1 rounded hover:bg-gray-100 hover:text-gray-800 transition-colors"
-                aria-label="Закрыть"
-              >
-                ×
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-6 min-h-0">
-              <AddWorkoutForm
-                templates={recentWorkouts}
-                onSuccess={() => {
-                  handleCloseAddModal()
-                  router.refresh()
-                }}
-              />
-            </div>
-          </div>
-        </div>
+        <AddWorkoutModal
+          templates={recentWorkouts}
+          onClose={handleCloseAddModal}
+          onSuccess={() => {
+            handleCloseAddModal()
+            // Встроенный режим: родитель перезагрузит историю на месте.
+            // Отдельная страница: обновляем серверные данные.
+            if (onDataChanged) onDataChanged()
+            else router.refresh()
+          }}
+        />
       )}
     </>
   )

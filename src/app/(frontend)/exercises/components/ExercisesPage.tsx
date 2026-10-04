@@ -1,41 +1,58 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2, Plus, X, Link2 } from 'lucide-react'
 import { showToast } from '@/lib/toast'
 import { confirmAction } from '../../components/ConfirmDialog'
+import { invalidateExerciseCatalog } from '../../components/ExercisePicker'
+import { EXERCISE_TYPES, type ExerciseType } from '@/lib/exercises'
+import LinkHistoryModal from './LinkHistoryModal'
+
+interface MuscleGroupOption {
+  id: string
+  name: string
+  order?: number | null
+}
+
+interface MuscleGroupEntry {
+  muscleGroup: string | { id: string; name: string }
+  contribution: number
+}
+
+interface FormMuscleGroupEntry {
+  muscleGroup: string
+  contribution: number
+}
 
 interface Exercise {
   id: string
   name: string
-  exerciseType: 'strength' | 'cardio'
-  muscleGroup?: string | null
+  exerciseType: ExerciseType
+  muscleGroups?: MuscleGroupEntry[] | null
   description?: string | null
   notes?: string | null
   createdAt: string
   updatedAt: string
 }
 
-const MUSCLE_GROUPS = [
-  { label: 'Грудь', value: 'chest' },
-  { label: 'Спина', value: 'back' },
-  { label: 'Плечи', value: 'shoulders' },
-  { label: 'Руки', value: 'arms' },
-  { label: 'Ноги', value: 'legs' },
-  { label: 'Пресс', value: 'core' },
-  { label: 'Кардио', value: 'cardio' },
-  { label: 'Другое', value: 'other' },
-]
+const getMuscleGroupName = (
+  mg: string | { id: string; name: string } | null | undefined,
+  options: MuscleGroupOption[],
+): string => {
+  if (!mg) return '—'
+  const id = typeof mg === 'string' ? mg : mg.id
+  const opt = options.find((o) => o.id === id)
+  return opt ? opt.name : (typeof mg === 'object' ? mg.name : id)
+}
 
-const EXERCISE_TYPES = [
-  { label: 'Силовое', value: 'strength' },
-  { label: 'Кардио', value: 'cardio' },
-]
-
-const getMuscleGroupLabel = (value: string | null | undefined): string => {
-  if (!value) return '—'
-  const group = MUSCLE_GROUPS.find((g) => g.value === value)
-  return group ? group.label : value
+const formatMuscleGroups = (
+  entries: MuscleGroupEntry[] | null | undefined,
+  options: MuscleGroupOption[],
+): string => {
+  if (!entries?.length) return '—'
+  return entries
+    .map((e) => `${getMuscleGroupName(e.muscleGroup, options)} ${e.contribution}%`)
+    .join(', ')
 }
 
 const getExerciseTypeLabel = (value: string): string => {
@@ -45,8 +62,8 @@ const getExerciseTypeLabel = (value: string): string => {
 
 const emptyForm = {
   name: '',
-  exerciseType: 'strength' as 'strength' | 'cardio',
-  muscleGroup: '',
+  exerciseType: 'strength' as ExerciseType,
+  muscleGroups: [] as FormMuscleGroupEntry[],
   description: '',
   notes: '',
 }
@@ -58,9 +75,12 @@ interface ExercisesPageProps {
 
 export default function ExercisesPage({ embedded = false }: ExercisesPageProps = {}) {
   const [exercises, setExercises] = useState<Exercise[]>([])
+  const [muscleGroupOptions, setMuscleGroupOptions] = useState<MuscleGroupOption[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null)
+  /** Упражнение, для которого открыта модалка «Привязать историю» */
+  const [linkingExercise, setLinkingExercise] = useState<Exercise | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
 
@@ -68,6 +88,22 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
   const [filterMuscleGroup, setFilterMuscleGroup] = useState('')
   const [filterType, setFilterType] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+
+  const fetchMuscleGroups = useCallback(async () => {
+    try {
+      const res = await fetch('/api/muscle-groups')
+      if (res.ok) {
+        const data = await res.json()
+        setMuscleGroupOptions(data.docs || [])
+      }
+    } catch {
+      setMuscleGroupOptions([])
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchMuscleGroups()
+  }, [fetchMuscleGroups])
 
   const fetchExercises = useCallback(async () => {
     try {
@@ -103,7 +139,12 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
     setForm({
       name: exercise.name,
       exerciseType: exercise.exerciseType,
-      muscleGroup: exercise.muscleGroup || '',
+      muscleGroups: exercise.muscleGroups?.length
+        ? exercise.muscleGroups.map((e) => ({
+            muscleGroup: typeof e.muscleGroup === 'string' ? e.muscleGroup : e.muscleGroup.id,
+            contribution: e.contribution,
+          }))
+        : [],
       description: exercise.description || '',
       notes: exercise.notes || '',
     })
@@ -128,16 +169,24 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
       const url = editingExercise ? `/api/exercises/${editingExercise.id}` : '/api/exercises'
       const method = editingExercise ? 'PUT' : 'POST'
 
+      const payload = {
+        ...form,
+        muscleGroups: form.muscleGroups.map((e) => ({
+          muscleGroup: e.muscleGroup,
+          contribution: e.contribution,
+        })),
+      }
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       })
 
       if (!res.ok) throw new Error('Failed to save')
 
       showToast.success(editingExercise ? 'Упражнение обновлено' : 'Упражнение создано')
       closeModal()
+      invalidateExerciseCatalog() // комбобокс в форме тренировки увидит изменения
       fetchExercises()
     } catch (error) {
       console.error('Error saving exercise:', error)
@@ -156,6 +205,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
       if (!res.ok) throw new Error('Failed to delete')
 
       showToast.success('Упражнение удалено')
+      invalidateExerciseCatalog()
       fetchExercises()
     } catch (error) {
       console.error('Error deleting exercise:', error)
@@ -172,11 +222,11 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
   const hasFilters = searchQuery || filterMuscleGroup || filterType
 
   const content = (
-    <main className="center-content flex-1 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
+    <main className="center-content flex-1 min-h-0 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
         <div className="w-full max-w-[900px] mx-auto">
           {/* Заголовок */}
           <div className="flex justify-between items-center gap-4 flex-wrap mb-6">
-            <h1 className="m-0 text-gray-800 text-[1.8rem]">Упражнения</h1>
+            <h1 className="m-0 t-page-title">Упражнения</h1>
             <button
               className="border border-green-600 text-green-600 px-4 py-2 rounded text-sm font-medium cursor-pointer transition-all duration-200 hover:bg-green-600 hover:text-white"
               onClick={openCreateModal}
@@ -201,9 +251,9 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 className="py-2.5 px-3 border-2 border-gray-200 rounded-lg text-sm bg-white cursor-pointer transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)] min-w-[160px]"
               >
                 <option value="">Все группы мышц</option>
-                {MUSCLE_GROUPS.map((g) => (
-                  <option key={g.value} value={g.value}>
-                    {g.label}
+                {muscleGroupOptions.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
                   </option>
                 ))}
               </select>
@@ -221,7 +271,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
               </select>
               {hasFilters && (
                 <button
-                  className="py-2.5 px-4 border border-gray-500 text-gray-500 rounded-lg text-sm cursor-pointer transition-all hover:bg-gray-500 hover:text-white"
+                  className="py-2.5 px-4 border border-gray-300 text-gray-600 rounded-lg text-sm cursor-pointer transition-all hover:bg-gray-100 hover:border-gray-400"
                   onClick={resetFilters}
                 >
                   Сбросить
@@ -250,25 +300,30 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 >
                   <div className="flex justify-between items-start gap-4">
                     <div>
-                      <h3 className="m-0 mb-2 text-gray-800 text-[1.15rem]">{exercise.name}</h3>
+                      <h3 className="m-0 mb-2 t-card-title">{exercise.name}</h3>
                       <div className="flex gap-2 flex-wrap">
                         <span
-                          className={`inline-block py-1 px-2.5 rounded-xl text-xs font-medium text-white ${
-                            exercise.exerciseType === 'strength'
-                              ? 'bg-gradient-to-br from-indigo-500 to-purple-600'
-                              : 'bg-gradient-to-br from-pink-400 to-rose-500'
+                          className={`term-tag ${
+                            `term-tag--${exercise.exerciseType}`
                           }`}
                         >
                           {getExerciseTypeLabel(exercise.exerciseType)}
                         </span>
-                        {exercise.muscleGroup && (
-                          <span className="inline-block py-1 px-2.5 rounded-xl text-xs font-medium bg-gray-200 text-gray-600">
-                            {getMuscleGroupLabel(exercise.muscleGroup)}
+                        {exercise.muscleGroups?.length ? (
+                          <span className="term-tag term-tag--muted">
+                            {formatMuscleGroups(exercise.muscleGroups, muscleGroupOptions)}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                     <div className="flex gap-2 shrink-0">
+                      <button
+                        className="flex items-center justify-center w-9 h-9 rounded-md bg-gray-100 border border-gray-200 text-green-600 hover:bg-green-50 hover:border-green-100 transition-colors"
+                        onClick={() => setLinkingExercise(exercise)}
+                        title="Привязать историю тренировок"
+                      >
+                        <Link2 size={18} strokeWidth={2} aria-hidden />
+                      </button>
                       <button
                         className="flex items-center justify-center w-9 h-9 rounded-md bg-gray-100 border border-gray-200 text-blue-600 hover:bg-blue-50 hover:border-blue-100 transition-colors"
                         onClick={() => openEditModal(exercise)}
@@ -301,6 +356,15 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
           )}
         </div>
 
+        {/* Модалка «Привязать историю» */}
+        {linkingExercise && (
+          <LinkHistoryModal
+            exerciseId={linkingExercise.id}
+            exerciseName={linkingExercise.name}
+            onClose={() => setLinkingExercise(null)}
+          />
+        )}
+
         {/* Модалка создания / редактирования */}
         {showModal && (
           <div
@@ -312,11 +376,11 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
-                <h2 className="m-0 text-gray-800 text-2xl">
+                <h2 className="m-0 t-section-title">
                   {editingExercise ? 'Редактировать упражнение' : 'Новое упражнение'}
                 </h2>
                 <button
-                  className="w-8 h-8 rounded-full bg-red-600 text-white border-none cursor-pointer flex items-center justify-center text-xl leading-none transition-colors hover:bg-red-700 shrink-0"
+                  className="bg-transparent border-none text-3xl leading-none text-gray-500 cursor-pointer p-2 -m-2 rounded hover:bg-gray-100 hover:text-gray-800 transition-colors shrink-0"
                   onClick={closeModal}
                 >
                   ×
@@ -341,7 +405,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                   <select
                     value={form.exerciseType}
                     onChange={(e) =>
-                      setForm({ ...form, exerciseType: e.target.value as 'strength' | 'cardio' })
+                      setForm({ ...form, exerciseType: e.target.value as ExerciseType })
                     }
                     className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
                   >
@@ -354,19 +418,92 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-semibold text-gray-600 text-sm">Группа мышц</label>
-                  <select
-                    value={form.muscleGroup}
-                    onChange={(e) => setForm({ ...form, muscleGroup: e.target.value })}
-                    className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
-                  >
-                    <option value="">Не указана</option>
-                    {MUSCLE_GROUPS.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
+                  <label className="font-semibold text-gray-600 text-sm">
+                    Группы мышц (с примерным вкладом в %)
+                  </label>
+                  <div className="flex flex-col gap-2">
+                    {form.muscleGroups.map((entry, idx) => (
+                      <div key={idx} className="flex gap-2 items-center">
+                        <select
+                          value={entry.muscleGroup}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              muscleGroups: form.muscleGroups.map((g, i) =>
+                                i === idx ? { ...g, muscleGroup: e.target.value } : g,
+                              ),
+                            })
+                          }
+                          className="flex-1 py-2.5 px-3 border-2 border-gray-200 rounded-lg text-sm bg-white cursor-pointer transition-colors focus:outline-none focus:border-blue-600"
+                        >
+                          {muscleGroupOptions.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={entry.contribution}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              muscleGroups: form.muscleGroups.map((g, i) =>
+                                i === idx
+                                  ? { ...g, contribution: parseInt(e.target.value, 10) || 0 }
+                                  : g,
+                              ),
+                            })
+                          }
+                          className="w-16 py-2.5 px-2 border-2 border-gray-200 rounded-lg text-sm text-center transition-colors focus:outline-none focus:border-blue-600"
+                          placeholder="%"
+                        />
+                        <span className="text-gray-500 text-sm shrink-0">%</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              muscleGroups: form.muscleGroups.filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="p-2 rounded-md text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+                          title="Удалить"
+                        >
+                          <X size={18} strokeWidth={2} aria-hidden />
+                        </button>
+                      </div>
                     ))}
-                  </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const firstId = muscleGroupOptions[0]?.id
+                        if (!firstId) return
+                        setForm({
+                          ...form,
+                          muscleGroups: [
+                            ...form.muscleGroups,
+                            {
+                              muscleGroup: firstId,
+                              contribution: form.muscleGroups.length ? 10 : 100,
+                            },
+                          ],
+                        })
+                      }}
+                      disabled={!muscleGroupOptions.length}
+                      className="flex items-center gap-2 py-2 px-3 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-green-600 hover:text-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Plus size={18} strokeWidth={2} aria-hidden />
+                      Добавить группу мышц
+                    </button>
+                  </div>
+                  {form.muscleGroups.length > 0 && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Сумма: {form.muscleGroups.reduce((s, e) => s + (e.contribution || 0), 0)}%
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -394,14 +531,14 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 <div className="flex justify-between items-center mt-4 pt-4 border-t border-gray-200">
                   <button
                     type="button"
-                    className="py-3 px-6 bg-gray-500 text-white border-none rounded-md text-base font-medium cursor-pointer transition-colors hover:bg-gray-600"
+                    className="py-3 px-6 bg-transparent text-gray-600 border border-gray-300 rounded-md text-base font-medium cursor-pointer transition-colors hover:bg-gray-100 hover:border-gray-400"
                     onClick={closeModal}
                   >
                     Отмена
                   </button>
                   <button
                     type="submit"
-                    className="py-3 px-6 bg-blue-600 text-white border-none rounded-md text-base font-medium cursor-pointer transition-colors hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="py-3 px-6 bg-green-600 border-none rounded-md text-base font-semibold cursor-pointer transition-colors hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={saving}
                   >
                     {saving ? 'Сохранение...' : editingExercise ? 'Сохранить' : 'Создать'}

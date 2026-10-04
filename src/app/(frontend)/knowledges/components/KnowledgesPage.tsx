@@ -249,9 +249,9 @@ export default function KnowledgesPage({ initialCourses = [] }: KnowledgesPagePr
   return (
     <div className="triptych-container relative flex w-full h-[calc(100vh-var(--header-height))] mt-[var(--header-height)] overflow-hidden">
       {/* Сайдбар — Опыт работы с библиотеками */}
-      <aside className="w-64 shrink-0 border-r border-gray-200 bg-white overflow-y-auto">
+      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-gray-200 bg-white max-h-[45vh] lg:max-h-none overflow-y-auto">
         <div className="p-5">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4">
+          <h2 className="t-section-title mb-4">
             Опыт работы с библиотеками
           </h2>
           <ul className="list-none space-y-2.5 text-gray-700 text-sm">
@@ -284,10 +284,10 @@ export default function KnowledgesPage({ initialCourses = [] }: KnowledgesPagePr
       </aside>
 
       {/* Основной контент — Выполненные курсы */}
-      <main className="flex-1 flex flex-col overflow-y-auto min-w-0 bg-[var(--color-bg)]">
-        <div className="p-6">
+      <main className="flex-1 flex flex-col lg:overflow-y-auto min-w-0 bg-[var(--color-bg)]">
+        <div className="p-4 sm:p-6">
           <div className="flex justify-between items-start gap-4 flex-wrap mb-6">
-            <h1 className="text-2xl font-bold text-gray-800 m-0">Выполненные курсы</h1>
+            <h1 className="t-page-title m-0">Выполненные курсы</h1>
             <div className="flex items-center gap-3">
               {!loading && (
                 <span className="text-sm text-gray-600">
@@ -310,7 +310,7 @@ export default function KnowledgesPage({ initialCourses = [] }: KnowledgesPagePr
             <div className="flex flex-col gap-8">
               {groupedByCategory.map(({ category, items }) => (
                 <section key={category}>
-                  <h2 className="text-lg font-semibold text-gray-800 mb-4">
+                  <h2 className="t-section-title mb-4">
                     {CATEGORY_LABELS[category] || category}
                   </h2>
                   <div className="flex gap-4 overflow-x-auto pb-2 -mx-1">

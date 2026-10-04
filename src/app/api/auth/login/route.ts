@@ -19,11 +19,17 @@ export async function POST(request: NextRequest) {
 
     // Проверяем учетные данные
     if (username === expectedUsername && password === expectedPassword) {
+      // Secure-куку можно ставить только когда клиент реально пришёл по HTTPS.
+      // За nginx протокол лежит в X-Forwarded-Proto; по голому http://IP
+      // Secure-куку браузер молча выбросит — и логин «не сработает».
+      const proto =
+        request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.replace(':', '')
+
       // Создаем cookie с токеном авторизации
       const cookieStore = await cookies()
       cookieStore.set('auth_token', 'authenticated', {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: proto === 'https',
         sameSite: 'lax',
         maxAge: 60 * 60 * 24 * 7, // 7 дней
         path: '/',

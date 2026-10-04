@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react'
 import chestCoordinates from './muscleZones/chest'
+import type { Workout } from '@/payload-types'
 import BodyControls from './BodyControls'
+import BuffsOverlay from './BuffsOverlay'
 import MeasurementStripsOverlay from './MeasurementStripsOverlay'
 import { useModelLoader } from './useModelLoader'
 import { useMuscleHighlighting } from './useMuscleHighlighting'
@@ -10,9 +12,11 @@ import ModelRenderer from './ModelRenderer'
 
 interface Body3DModelProps {
   date?: string
+  /** История тренировок — по ней считаются баффы (прогресс за 72 часа) */
+  workouts?: Workout[]
 }
 
-export default function Body3DModel({ date }: Body3DModelProps) {
+export default function Body3DModel({ date, workouts }: Body3DModelProps) {
   const { model, loading } = useModelLoader('/person18.fbx')
   const { isColoring, isColored, toggleColor } = useMuscleHighlighting(
     model,
@@ -63,6 +67,7 @@ export default function Body3DModel({ date }: Body3DModelProps) {
         <div className="absolute inset-0 z-[5]">
           <ModelRenderer model={model} />
         </div>
+        {date && workouts && <BuffsOverlay workouts={workouts} date={date} />}
         <div className="body3d-scanline" aria-hidden />
       </div>
       <BodyControls toggleColor={toggleColor} isColored={isColored} />
