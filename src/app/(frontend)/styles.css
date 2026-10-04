@@ -266,9 +266,11 @@ body {
   }
 }
 
-/* ---- Баффы поверх 3D-тела: прогресс за 72 часа как эффекты в RPG ---- */
+/* ---- Баффы поверх 3D-тела: прогресс за 72 часа как эффекты в RPG ----
+   Свёрнутый бафф — узкая плашка по контенту, чтобы не закрывать тело;
+   .buff-panel задаёт только предел ширины раскрытого. */
 .buff-panel {
-  width: min(20rem, 68%);
+  max-width: min(20rem, 68%);
 }
 
 .buff-panel__empty {
@@ -284,7 +286,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  width: 100%;
+  max-width: 100%;
   padding: 0.3rem 0.5rem 0.4rem;
   overflow: hidden;
   border: 1px solid var(--term-line-strong);
@@ -325,18 +327,8 @@ body {
 }
 
 .buff-chip__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--term-bright);
-}
-
-.buff-chip__timer {
-  flex-shrink: 0;
-  font-size: 0.65rem;
-  opacity: 0.8;
+  font-weight: 600;
 }
 
 .buff-chip__details {

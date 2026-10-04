@@ -7,7 +7,8 @@ import { displayExerciseName, exerciseGroupKey, type ExerciseType } from '@/lib/
  * Оператор получает бафф на 72 часа — как временный эффект в RPG — если:
  *  - в упражнении получилось лучше, чем в ПРОШЛЫЙ раз (предыдущая сессия
  *    этого же упражнения);
- *  - упражнение новое: это его первая запись в истории.
+ *  - упражнение новое: первая запись в истории или возврат к нему после
+ *    перерыва дольше NEW_EXERCISE_GAP_DAYS.
  *
  * Главная цифра баффа — ОБЩИЙ прогресс за сессию (сумма по всем подходам:
  * тоннаж, повторы, время). Лучший подход — в деталях; в заголовок он попадает,
@@ -16,6 +17,12 @@ import { displayExerciseName, exerciseGroupKey, type ExerciseType } from '@/lib/
 
 /** Сколько живёт бафф после записи с прогрессом */
 export const BUFF_TTL_MS = 72 * 60 * 60 * 1000
+
+/**
+ * Не делал упражнение больше стольких дней — значит, на то была причина,
+ * и возврат к нему считается новым упражнением.
+ */
+export const NEW_EXERCISE_GAP_DAYS = 20
 
 /** Характеристика персонажа, которую «качает» бафф — по типу упражнения */
 export type BuffStat = 'str' | 'end' | 'agi' | 'hp'
@@ -69,7 +76,7 @@ export interface Buff {
   exerciseName: string
   exerciseType: ExerciseType
   stat: BuffStat
-  /** Новое упражнение: первая запись в истории */
+  /** Новое упражнение: первая запись или перерыв дольше NEW_EXERCISE_GAP_DAYS */
   isNew: boolean
   /** Главная метрика прогресса; null — у нового упражнения */
   progress: BuffProgress | null
@@ -80,7 +87,7 @@ export interface Buff {
   details: BuffDetail[]
   /** День сессии (YYYY-MM-DD) */
   day: string
-  /** День прошлой сессии, с которой сравнили; null — у нового упражнения */
+  /** День прошлой сессии; null — если это первая запись упражнения */
   prevDay: string | null
   startedAt: number
   expiresAt: number
@@ -245,6 +252,11 @@ function muscleGroupNames(entry: NonNullable<Workout['exercises']>[number]): str
     .filter((name): name is string => !!name)
 }
 
+/** Сколько календарных дней между двумя днями YYYY-MM-DD */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000))
+}
+
 /** Есть ли в сессии цифры, которые можно сравнивать */
 function isMeasurable(s: Session): boolean {
   return s.maxWeight > 0 || s.maxReps > 0 || s.totalDuration > 0 || s.distance > 0
@@ -347,8 +359,32 @@ export function computeBuffs(workouts: Workout[], asOf: number = Date.now()): Bu
         expiresAt: cur.anchor + BUFF_TTL_MS,
       }
 
-      // Первая запись упражнения в истории — бафф «новое»
-      if (i === 0) {
+      const priors = sessions.slice(0, i).filter((p) => p.type === cur.type && isMeasurable(p))
+      const prev = priors[priors.length - 1]
+      const passed = prev ? CHECKS[cur.type].filter((check) => better(check, cur, prev)) : []
+
+      if (prev && passed.length > 0) {
+        const check = passed[0]
+        const records = passed
+          .filter((c) => priors.every((p) => beats(c, cur, p)))
+          .map((c) => c.kind)
+
+        buffs.push({
+          ...base,
+          isNew: false,
+          progress: { kind: check.kind, from: check.value(prev), to: check.value(cur) },
+          records,
+          isRecord: records.length > 0,
+          details: sessionDetails(cur, prev),
+          prevDay: prev.day,
+          muscleGroups: cur.muscleGroups.length ? cur.muscleGroups : prev.muscleGroups,
+        })
+        break
+      }
+
+      // Прогресса нет, но упражнение новое: первая запись или давно не делал
+      const last = sessions[i - 1]
+      if (!last || daysBetween(last.day, cur.day) > NEW_EXERCISE_GAP_DAYS) {
         buffs.push({
           ...base,
           isNew: true,
@@ -356,36 +392,11 @@ export function computeBuffs(workouts: Workout[], asOf: number = Date.now()): Bu
           records: [],
           isRecord: false,
           details: sessionDetails(cur, null),
-          prevDay: null,
+          prevDay: last ? last.day : null,
           muscleGroups: cur.muscleGroups,
         })
         break
       }
-
-      if (!isMeasurable(cur)) continue
-      const priors = sessions.slice(0, i).filter((p) => p.type === cur.type && isMeasurable(p))
-      const prev = priors[priors.length - 1]
-      if (!prev) continue
-
-      const passed = CHECKS[cur.type].filter((check) => better(check, cur, prev))
-      if (passed.length === 0) continue
-
-      const check = passed[0]
-      const records = passed
-        .filter((c) => priors.every((p) => beats(c, cur, p)))
-        .map((c) => c.kind)
-
-      buffs.push({
-        ...base,
-        isNew: false,
-        progress: { kind: check.kind, from: check.value(prev), to: check.value(cur) },
-        records,
-        isRecord: records.length > 0,
-        details: sessionDetails(cur, prev),
-        prevDay: prev.day,
-        muscleGroups: cur.muscleGroups.length ? cur.muscleGroups : prev.muscleGroups,
-      })
-      break
     }
   })
 

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Workout } from '@/payload-types'
 import {
   BUFF_TTL_MS,
+  NEW_EXERCISE_GAP_DAYS,
   buffsAsOf,
   computeBuffs,
   formatBuffDelta,
@@ -156,6 +157,57 @@ describe('computeBuffs', () => {
     expect(computeBuffs(workouts, start + BUFF_TTL_MS)).toEqual([])
   })
 
+  it('не делал упражнение больше 20 дней — «НОВОЕ», даже без прогресса', () => {
+    const cat = (reps: string) => entry('ЛФК: Кошка-корова', [{ reps }], 'lfk')
+    const buffs = computeBuffs(
+      [
+        workout('2026-09-13', [cat('10')]),
+        workout('2026-10-04', [cat('10')]),
+      ],
+      noon('2026-10-04') + HOUR,
+    )
+
+    expect(buffs).toHaveLength(1)
+    expect(buffs[0]).toMatchObject({
+      isNew: true,
+      progress: null,
+      day: '2026-10-04',
+      prevDay: '2026-09-13',
+      details: [{ label: 'Всего повторов', from: null, to: '10 повт.' }],
+    })
+  })
+
+  it('граница: перерыв ровно NEW_EXERCISE_GAP_DAYS — ещё не новое, на день больше — новое', () => {
+    expect(NEW_EXERCISE_GAP_DAYS).toBe(20)
+    const cat = entry('Кошка-корова', [{ reps: '10' }], 'lfk')
+    const first = workout('2026-09-01', [cat])
+
+    const twentyDays = computeBuffs([first, workout('2026-09-21', [cat])], noon('2026-09-21') + HOUR)
+    expect(twentyDays).toEqual([])
+
+    const twentyOneDays = computeBuffs(
+      [first, workout('2026-09-22', [cat])],
+      noon('2026-09-22') + HOUR,
+    )
+    expect(twentyOneDays[0]).toMatchObject({ isNew: true, day: '2026-09-22', prevDay: '2026-09-01' })
+  })
+
+  it('после перерыва с прогрессом — бафф прогресса, а не «НОВОЕ»', () => {
+    const buffs = computeBuffs(
+      [
+        workout('2025-09-10', [entry('Разгибания ног', [{ reps: '14', weight: '25' }])]),
+        workout('2026-02-28', [entry('Разгибания ног', [{ reps: '16', weight: '30' }])]),
+      ],
+      noon('2026-02-28') + HOUR,
+    )
+
+    expect(buffs[0]).toMatchObject({
+      isNew: false,
+      progress: { kind: 'volume', from: 350, to: 480 },
+      prevDay: '2025-09-10',
+    })
+  })
+
   it('новое упражнение считается и без цифр в подходах', () => {
     const buffs = computeBuffs(
       [workout('2026-02-27', [entry('Поза ребёнка', [{}], 'lfk')])],
@@ -184,14 +236,15 @@ describe('computeBuffs', () => {
     expect(same[0]).toMatchObject({ isNew: true, day: '2026-02-26' })
   })
 
-  it('нет баффа без прогресса', () => {
+  it('нет баффа, если делал недавно и не улучшил', () => {
     expect(
       computeBuffs(
         [
-          workout('2026-02-20', [entry('Жим', [{ reps: '8', weight: '80' }])]),
+          workout('2026-02-10', [entry('Жим', [{ reps: '8', weight: '80' }])]),
+          workout('2026-02-25', [entry('Жим', [{ reps: '8', weight: '80' }])]),
           workout('2026-02-27', [entry('Жим', [{ reps: '8', weight: '80' }])]),
         ],
-        noon('2026-02-27') + HOUR,
+        noon('2026-02-28') + HOUR,
       ),
     ).toEqual([])
   })
@@ -300,8 +353,12 @@ describe('computeBuffs', () => {
     expect(formatBuffDelta(faster[0])).toBe('−12 с/км')
 
     const slower = computeBuffs(
-      [workout('2026-02-20', [run('30:00')]), workout('2026-02-27', [run('31:00')])],
-      noon('2026-02-27') + HOUR,
+      [
+        workout('2026-02-20', [run('30:00')]),
+        workout('2026-02-25', [run('30:00')]),
+        workout('2026-02-27', [run('31:00')]),
+      ],
+      noon('2026-02-28') + HOUR,
     )
     expect(slower).toEqual([])
   })

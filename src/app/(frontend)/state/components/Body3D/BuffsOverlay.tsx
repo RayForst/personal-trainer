@@ -22,13 +22,18 @@ interface BuffsOverlayProps {
   date: string
 }
 
-const formatDay = (day: string) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+const formatDay = (day: string, withYear = false) =>
+  new Date(`${day}T12:00:00`).toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    ...(withYear && { year: 'numeric' }),
+  })
 
 /**
  * Баффы оператора поверх 3D-тела — «каждый день лучше, чем вчера»:
  * упражнения, в которых за последние 72 часа получилось лучше прошлого раза,
- * и новые упражнения. Клик по баффу раскрывает детали.
+ * и новые упражнения. Свёрнутый бафф — только характеристика и прирост,
+ * чтобы не закрывать тело; клик раскрывает детали.
  */
 export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
   // «Сейчас» тикает раз в минуту — таймеры убывают без перезагрузки
@@ -59,13 +64,13 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
         />
       )}
 
-      <div className="buff-panel absolute left-3 top-3 z-10 flex flex-col gap-1 pointer-events-none">
+      <div className="buff-panel absolute left-3 top-3 z-10 flex flex-col items-start gap-1 pointer-events-none">
         {buffs.length === 0 ? (
           live && (
             <div className="buff-panel__empty">72ч без прогресса. Стань лучше, чем вчера.</div>
           )
         ) : (
-          <ul className="buff-list m-0 p-0 list-none flex flex-col gap-1 pointer-events-auto">
+          <ul className="m-0 p-0 list-none flex flex-col items-start gap-1 pointer-events-auto">
             {visible.map((buff) => {
               const open = openKey === buff.key
               const left = buff.expiresAt - asOf
@@ -78,20 +83,19 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
                     aria-expanded={open}
                     className={`buff-chip ${buff.isRecord ? 'buff-chip--record' : ''}`}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
+                    <span className="flex items-center gap-2">
                       <span className="buff-chip__stat" title={stat.full}>
                         {stat.short}
                       </span>
                       <span className="buff-chip__delta">{formatBuffDelta(buff)}</span>
-                      <span className="buff-chip__name">
-                        {buff.isRecord && '★ '}
-                        {buff.exerciseName}
-                      </span>
-                      <span className="buff-chip__timer">{formatBuffTimeLeft(left)}</span>
                     </span>
 
                     {open && (
                       <span className="buff-chip__details">
+                        <span className="buff-chip__name">
+                          {buff.isRecord && '★ '}
+                          {buff.exerciseName}
+                        </span>
                         {buff.details.map((detail) => (
                           <span key={detail.label}>
                             {detail.label}: {detail.from && `${detail.from} → `}
@@ -100,7 +104,11 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
                         ))}
                         <span>
                           {formatDay(buff.day)}
-                          {buff.prevDay ? ` против ${formatDay(buff.prevDay)}` : ' · первая запись'}
+                          {buff.isNew
+                            ? buff.prevDay
+                              ? ` · не делал с ${formatDay(buff.prevDay, buff.prevDay.slice(0, 4) !== buff.day.slice(0, 4))}`
+                              : ' · первая запись'
+                            : ` против ${formatDay(buff.prevDay!)}`}
                           {buff.muscleGroups.length > 0 &&
                             ` · ${buff.muscleGroups.slice(0, 3).join(', ')}`}
                         </span>
@@ -109,6 +117,7 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
                             ★ Личный рекорд: {buff.records.map(buffKindLabel).join(', ').toLowerCase()}
                           </span>
                         )}
+                        <span>Осталось {formatBuffTimeLeft(left)}</span>
                       </span>
                     )}
 
