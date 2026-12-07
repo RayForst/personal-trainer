@@ -11,6 +11,7 @@ import {
   formatBuffDelta,
   formatBuffTimeLeft,
 } from '@/lib/buffs'
+import IntakeBadges from './IntakeBadges'
 
 /** Сколько баффов видно, пока список свёрнут */
 const MAX_COLLAPSED = 5
@@ -49,8 +50,8 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
 
-  // История ещё не загружена — не мигаем пустым состоянием
-  if (workouts.length === 0) return null
+  // История ещё не загружена — не мигаем пустым состоянием баффов
+  const historyReady = workouts.length > 0
 
   const visible = showAll ? buffs : buffs.slice(0, MAX_COLLAPSED)
   const hiddenCount = buffs.length - visible.length
@@ -65,7 +66,10 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
       )}
 
       <div className="buff-panel absolute left-3 top-3 z-10 flex flex-col items-start gap-1 pointer-events-none">
-        {buffs.length === 0 ? (
+        {/* Приём веществ за выбранный день — такими же плашками, над баффами */}
+        <IntakeBadges date={date} />
+
+        {!historyReady ? null : buffs.length === 0 ? (
           live && (
             <div className="buff-panel__empty">72ч без прогресса. Стань лучше, чем вчера.</div>
           )

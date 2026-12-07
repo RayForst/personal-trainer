@@ -1,17 +1,8 @@
 import { getPayload } from 'payload'
 import config from '@/payload.config'
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-
-async function checkAuth(): Promise<boolean> {
-  try {
-    const cookieStore = await cookies()
-    const authToken = cookieStore.get('auth_token')
-    return authToken?.value === 'authenticated'
-  } catch {
-    return false
-  }
-}
+import { isAuthenticated as checkAuth } from '@/lib/auth'
+import { deleteMediaQuietly, mediaIds, parsePhotoIds } from '@/lib/exercise-photos'
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const authenticated = await checkAuth()
@@ -33,11 +24,22 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       notes: body.notes || null,
     }
 
+    // Фото меняем, только если клиент их прислал (ассистент и старые клиенты поле не шлют)
+    const nextPhotos = parsePhotoIds(body.photos)
+    let removed: string[] = []
+    if (nextPhotos) {
+      const before = await payload.findByID({ collection: 'exercises', id, depth: 0 })
+      removed = mediaIds(before.photos).filter((p) => !nextPhotos.includes(p))
+      updateData.photos = nextPhotos
+    }
+
     const updatedExercise = await payload.update({
       collection: 'exercises',
       id,
       data: updateData,
     })
+    // Убранные из упражнения файлы больше никому не нужны
+    await deleteMediaQuietly(payload, removed)
 
     return NextResponse.json(updatedExercise)
   } catch (error) {
@@ -60,10 +62,12 @@ export async function DELETE(
   try {
     const payload = await getPayload({ config })
 
+    const before = await payload.findByID({ collection: 'exercises', id, depth: 0 })
     await payload.delete({
       collection: 'exercises',
       id,
     })
+    await deleteMediaQuietly(payload, mediaIds(before.photos))
 
     return NextResponse.json({ success: true })
   } catch (error) {

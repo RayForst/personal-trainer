@@ -1,5 +1,7 @@
 'use client'
 
+import { useTerminalDataChanged } from '@/lib/terminal-events'
+
 import React, { useEffect, useState, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Play, Pencil, Trash2, Plus } from 'lucide-react'
@@ -118,6 +120,9 @@ export default function KnowledgesPage({ initialCourses = [] }: KnowledgesPagePr
   const refreshCourses = useCallback(() => {
     router.refresh()
   }, [router])
+
+  // Курсы, добавленные ассистентом (данные приходят с сервера — refresh)
+  useTerminalDataChanged(() => router.refresh())
 
   useEffect(() => {
     setCourses(initialCourses)

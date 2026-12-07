@@ -1,18 +1,8 @@
 import { getPayload } from 'payload'
 import config from '@/payload.config'
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import { normalizeExerciseRef } from '@/lib/exercises'
-
-async function checkAuth(): Promise<boolean> {
-  try {
-    const cookieStore = await cookies()
-    const authToken = cookieStore.get('auth_token')
-    return authToken?.value === 'authenticated'
-  } catch {
-    return false
-  }
-}
+import { isAuthenticated as checkAuth } from '@/lib/auth'
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Проверяем авторизацию

@@ -190,6 +190,11 @@ PORT=3000
 AUTH_USERNAME=${AUTH_USERNAME}
 AUTH_PASSWORD=${AUTH_PASSWORD}
 NEXT_TELEMETRY_DISABLED=1
+# Ассистент (консоль оператора); пусто = консоль отвечает «не настроен»
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+# Голос ассистента (ElevenLabs); пусто = системный голос браузера
+ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+ELEVENLABS_VOICE_ID=${ELEVENLABS_VOICE_ID:-}
 ENV
   chmod 600 .env
   log ".env создан (PAYLOAD_SECRET сгенерирован автоматически)"

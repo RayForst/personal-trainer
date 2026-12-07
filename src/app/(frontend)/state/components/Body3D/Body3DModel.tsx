@@ -56,13 +56,13 @@ export default function Body3DModel({ date, workouts }: Body3DModelProps) {
   }, [date])
 
   return (
-    <section className="relative body3d-container overflow-hidden h-full min-h-[400px]">
+    <section className="relative body3d-container overflow-hidden h-full min-h-[400px] lg:min-h-0">
       {(loading || isColoring) && (
         <div className="absolute right-3 top-3 z-20 text-sm text-emerald-300/90">
           Загрузка…
         </div>
       )}
-      <div className="relative h-full min-h-[400px]">
+      <div className="relative h-full min-h-[400px] lg:min-h-0">
         <MeasurementStripsOverlay measurements={measurements} />
         <div className="absolute inset-0 z-[5]">
           <ModelRenderer model={model} />

@@ -170,9 +170,9 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
 
   const stats = calculateStats(workouts)
 
-  // compact: 4 плитки в ряд от ширины контейнера (а не жёсткие 96px)
-  const cardSize = compact ? 'w-[calc(25%-0.3rem)] min-w-[70px] h-auto aspect-square' : 'w-40 h-40'
-  const cardPadding = compact ? 'p-1.5' : 'p-4'
+  // compact: полоса во всю ширину — плитки делят ряд поровну и переносятся на узких экранах
+  const cardSize = compact ? 'flex-1 basis-[84px] min-w-[84px] min-h-[64px]' : 'w-40 h-40'
+  const cardPadding = compact ? 'py-2 px-1.5' : 'p-4'
   const valueSize = compact ? 'text-base' : 'text-2xl'
   const labelSize = compact ? 'text-[10px] leading-tight' : 'text-sm'
 
@@ -183,12 +183,13 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
 
   return (
     <section className={compact ? '' : 'bg-white rounded-xl p-6 shadow-sm'}>
-      <h2 className={`m-0 text-gray-800 ${compact ? 'text-sm font-semibold mb-2' : 'text-2xl mb-6'}`}>
-        Статистика дня{' '}
-        {!compact && (
+      {/* compact — сводка внутри панели тренировок, заголовок там уже есть */}
+      {!compact && (
+        <h2 className="m-0 text-gray-800 text-2xl mb-6">
+          Статистика дня{' '}
           <span className="text-sm text-gray-500 font-normal">({formatDate(selectedDate)})</span>
-        )}
-      </h2>
+        </h2>
+      )}
       <div className={`flex flex-wrap ${compact ? 'gap-1.5' : 'gap-2'}`}>
         <div className={statCardPrimary}>
           <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.totalTonnage.toLocaleString()}</div>

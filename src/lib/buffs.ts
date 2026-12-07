@@ -211,7 +211,7 @@ function num(value: string | null | undefined): number {
  * Время подхода в секундах. Те же правила, что в графиках и статистике дня:
  * «мм:сс» / «чч:мм:сс» / число (≤300 — секунды, иначе минуты).
  */
-function durationSeconds(raw: string | null | undefined): number {
+export function durationSeconds(raw: string | null | undefined): number {
   if (!raw) return 0
   const str = raw.trim()
   if (str.includes(':')) {
@@ -521,4 +521,92 @@ function sessionDetails(cur: Session, prev: Session | null): BuffDetail[] {
   add('Лучший подход', bestSetText(cur), prev ? bestSetText(prev) : null)
 
   return details
+}
+
+// ---------- Динамика упражнения в конкретный день ----------
+
+export type SessionTrendStatus = 'up' | 'down' | 'same' | 'new'
+
+/** Как упражнение в этот день выглядит на фоне прошлого раза */
+export interface SessionTrend {
+  status: SessionTrendStatus
+  /** Короткая метка: «+135 кг», «−2 повт.», «=», «НОВОЕ» */
+  label: string
+  /** Лучше всех прошлых сессий хотя бы по одной метрике */
+  isRecord: boolean
+  /** Подсказка: «Тоннаж: 1 620 кг → 1 755 кг (было 02.12)» */
+  title: string
+}
+
+const shortDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`
+
+function signedDelta(kind: BuffKind, from: number, to: number): string {
+  const diff = to - from
+  // У темпа меньше — лучше, поэтому знак показываем как есть
+  const sign = diff > 0 ? '+' : '−'
+  return `${sign}${formatBuffValue(kind, Math.abs(diff))}`
+}
+
+/**
+ * Динамика каждого упражнения дня `day` (YYYY-MM-DD, как у даты тренировки
+ * в UTC) по сравнению с прошлой сессией этого же упражнения.
+ * Ключ — exerciseGroupKey. Логика сравнения та же, что у баффов.
+ */
+export function sessionTrends(workouts: Workout[], day: string): Map<string, SessionTrend> {
+  const trends = new Map<string, SessionTrend>()
+
+  buildSessions(workouts).forEach((sessions, key) => {
+    const i = sessions.findIndex((s) => s.day === day)
+    if (i === -1) return
+    const cur = sessions[i]
+    if (!isMeasurable(cur)) return
+
+    const priors = sessions.slice(0, i).filter((p) => p.type === cur.type && isMeasurable(p))
+    const prev = priors[priors.length - 1]
+    if (!prev) {
+      trends.set(key, { status: 'new', label: 'НОВОЕ', isRecord: false, title: 'Первая запись' })
+      return
+    }
+
+    const checks = CHECKS[cur.type]
+    const was = `(было ${shortDay(prev.day)})`
+    const describe = (check: Check) =>
+      `${buffKindLabel(check.kind)}: ${formatBuffValue(check.kind, check.value(prev))} → ${formatBuffValue(check.kind, check.value(cur))} ${was}`
+
+    const passed = checks.filter((check) => better(check, cur, prev))
+    if (passed.length > 0) {
+      const check = passed[0]
+      const isRecord = passed.some((c) => priors.every((p) => beats(c, cur, p)))
+      trends.set(key, {
+        status: 'up',
+        label: signedDelta(check.kind, check.value(prev), check.value(cur)),
+        isRecord,
+        title: describe(check),
+      })
+      return
+    }
+
+    // Не лучше ни в чём: хуже по главной сравнимой метрике или так же
+    const main = checks.find((c) => !c.applies || c.applies(cur, prev))
+    const worse = checks.find((c) => better(c, prev, cur))
+    if (worse && main) {
+      const a = main.value(prev)
+      const b = main.value(cur)
+      trends.set(key, {
+        status: a === b ? 'same' : 'down',
+        label: a === b ? '=' : signedDelta(main.kind, a, b),
+        isRecord: false,
+        title: describe(main),
+      })
+      return
+    }
+    trends.set(key, {
+      status: 'same',
+      label: '=',
+      isRecord: false,
+      title: main ? describe(main) : `Как в прошлый раз ${was}`,
+    })
+  })
+
+  return trends
 }

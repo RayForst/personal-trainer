@@ -1,5 +1,7 @@
 'use client'
 
+import { useTerminalDataChanged } from '@/lib/terminal-events'
+
 import React, { useEffect, useState } from 'react'
 import type { Goal } from '@/payload-types'
 import EditGoalModal from './EditGoalModal'
@@ -39,6 +41,11 @@ export default function GoalsList() {
   useEffect(() => {
     fetchAllGoals()
   }, [])
+
+  // Цели и записи, созданные ассистентом
+  useTerminalDataChanged(() => {
+    fetchAllGoals()
+  })
 
   const handleGoalClick = async (goalGroup: GoalGroup) => {
     // Находим цель с таким названием

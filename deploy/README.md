@@ -62,14 +62,38 @@ rsync -avz media/ root@<IP>:/opt/personal-trainer/media/   # медиа, лок�
 ## 4. Обновления потом — одна команда
 
 ```bash
-pnpm deploy:vps          # код → сервер → сборка → рестарт
+pnpm deploy:vps          # локальная сборка → код и сборка на сервер → рестарт
 pnpm deploy:vps:media    # то же + залить локальные медиа-файлы
+pnpm deploy:vps:remote   # запасной путь: сборка на сервере (сайт лежит ~10 минут)
 ```
 
-Хост зашит в [push.sh](push.sh) (`root@165.245.223.222`), переопределяется так:
+Хост зашит в [push.sh](push.sh) (`root@134.122.87.194`), переопределяется так:
 `DEPLOY_TARGET=root@1.2.3.4 pnpm deploy:vps`
 
+**Как это устроено.** Проект собирается на ноутбуке в `.next-deploy/` (отдельно от `.next`
+dev-сервера — его можно не останавливать), готовая сборка заливается на сервер в
+`.next-incoming/`, рядом с работающей. Дальше [activate.sh](activate.sh) ставит зависимости,
+гонит миграции, подменяет `.next` и перезапускает PM2. Сайт недоступен только на время
+рестарта — секунды; скрипт в конце печатает измеренный простой.
+
+- Локальная сборка упала → до сервера дело не доходит, сайт работает как работал.
+- Новая сборка не ответила на `/login` за 60 с → скрипт сам возвращает предыдущую
+  (`.next-prev/`), а неудачную оставляет в `.next-failed/`. Откатывается только сборка:
+  код и `node_modules` на сервере остаются новыми.
+- Ручной откат на предыдущую сборку (на сервере, под `appuser`):
+  `cd /opt/personal-trainer && mv .next .next-failed && mv .next-prev .next && pm2 restart personal-trainer`
+
 <details><summary>Вручную, по шагам</summary>
+
+```bash
+NEXT_DIST_DIR=.next-deploy pnpm build              # локально
+./deploy/sync-local.sh root@<IP> --no-media        # код
+rsync -az --delete --exclude /cache --exclude /standalone \
+  .next-deploy/ root@<IP>:/opt/personal-trainer/.next-incoming/
+ssh root@<IP> 'bash /opt/personal-trainer/deploy/activate.sh'
+```
+
+Сборка на сервере, как раньше (нужна и при деплое через git):
 
 ```bash
 ./deploy/sync-local.sh root@<IP> --no-media   # локально (или git push)

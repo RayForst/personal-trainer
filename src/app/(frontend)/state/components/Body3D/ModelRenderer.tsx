@@ -16,7 +16,7 @@ export default function ModelRenderer({ model }: ModelRendererProps) {
   return (
     <div
       ref={mountRef}
-      className="w-full h-full min-h-[320px] overflow-hidden"
+      className="w-full h-full min-h-[320px] lg:min-h-0 overflow-hidden"
     />
   )
 }

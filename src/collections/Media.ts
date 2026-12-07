@@ -12,5 +12,8 @@ export const Media: CollectionConfig = {
       required: true,
     },
   ],
-  upload: true,
+  upload: {
+    // Миниатюра для списков (карточки упражнений); у старых файлов её нет — берём оригинал
+    imageSizes: [{ name: 'thumb', width: 480, withoutEnlargement: true }],
+  },
 }

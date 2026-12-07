@@ -25,6 +25,10 @@ import { PlannedPayments } from './collections/PlannedPayments'
 import { DesiredExpenses } from './collections/DesiredExpenses'
 import { Incomes } from './collections/Incomes'
 import { Courses } from './collections/Courses'
+import { Programs } from './collections/Programs'
+import { Substances } from './collections/Substances'
+import { SubstanceIntakes } from './collections/SubstanceIntakes'
+import { AssistantNotes } from './collections/AssistantNotes'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -36,7 +40,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Workouts, WorkoutTemplates, Goals, GoalActivityRecords, Exercises, MuscleGroups, BodyState, BodyFat, BodyMeasurements, BodyPhotos, Debts, PotentialDebts, PlannedPayments, DesiredExpenses, Incomes, Courses],
+  collections: [Users, Media, Workouts, WorkoutTemplates, Goals, GoalActivityRecords, Exercises, MuscleGroups, BodyState, BodyFat, BodyMeasurements, BodyPhotos, Debts, PotentialDebts, PlannedPayments, DesiredExpenses, Incomes, Courses, Programs, Substances, SubstanceIntakes, AssistantNotes],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

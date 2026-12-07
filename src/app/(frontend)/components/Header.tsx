@@ -1,5 +1,7 @@
 'use client'
 
+import { useTerminalDataChanged } from '@/lib/terminal-events'
+
 import React, { useEffect, useState, useCallback } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { LogOut, Menu, X } from 'lucide-react'
@@ -10,6 +12,7 @@ const MONTH_NAMES = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн',
 const NAV_ITEMS = [
   { path: '/state', label: 'Тело' },
   { path: '/goals', label: 'Цели' },
+  { path: '/programs', label: 'Программы' },
   { path: '/debts', label: 'Финансы' },
   { path: '/knowledges', label: 'Знания' },
 ]
@@ -35,6 +38,8 @@ export default function Header() {
   const searchParams = useSearchParams()
   const [stats, setStats] = useState<HeaderStats | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Инкремент = перезапросить сводку (после записей ассистента)
+  const [statsVersion, setStatsVersion] = useState(0)
 
   const monthParam = searchParams.get('month')
   const yearParam = searchParams.get('year')
@@ -57,7 +62,9 @@ export default function Header() {
     return () => {
       cancelled = true
     }
-  }, [statsMonth, statsYear])
+  }, [statsMonth, statsYear, statsVersion])
+
+  useTerminalDataChanged(() => setStatsVersion((v) => v + 1))
 
   // Закрываем мобильное меню при переходе на другую страницу
   useEffect(() => {
@@ -92,7 +99,7 @@ export default function Header() {
     }
   }
 
-  // Проверяем, находимся ли мы на странице логина
+  // Шапки нет только на странице входа; на экране ассистента (/) она та же, что везде
   if (pathname === '/login') {
     return null
   }
@@ -104,7 +111,10 @@ export default function Header() {
   const navBtnActive =
     'border-green-600 text-green-600 bg-green-50 hover:bg-green-100 hover:border-green-600 hover:text-green-600'
 
-  const activeNav = NAV_ITEMS.find((item) => item.path === pathname)
+  // Вложенные страницы (/programs/<id>) подсвечивают свой раздел
+  const isActive = (path: string) =>
+    pathname === path || (path !== '/' && pathname.startsWith(`${path}/`))
+  const activeNav = NAV_ITEMS.find((item) => isActive(item.path))
 
   const fmt = (n: number, max = 0) =>
     (n ?? 0).toLocaleString('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: max })
@@ -219,7 +229,7 @@ export default function Header() {
               <button
                 key={item.path}
                 onClick={() => navWithMonth(item.path)}
-                className={`${navBtn} ${pathname === item.path ? navBtnActive : ''}`}
+                className={`${navBtn} ${isActive(item.path) ? navBtnActive : ''}`}
               >
                 {item.label}
               </button>
@@ -293,7 +303,7 @@ export default function Header() {
                     navWithMonth(item.path)
                     setMenuOpen(false)
                   }}
-                  className={`${navBtnMobile} ${pathname === item.path ? navBtnActive : ''}`}
+                  className={`${navBtnMobile} ${isActive(item.path) ? navBtnActive : ''}`}
                 >
                   {item.label}
                 </button>

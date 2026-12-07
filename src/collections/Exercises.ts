@@ -116,6 +116,17 @@ export const Exercises: CollectionConfig = {
       ],
     },
     {
+      name: 'photos',
+      type: 'upload',
+      relationTo: 'media',
+      hasMany: true,
+      maxRows: 6,
+      label: 'Фото упражнения',
+      admin: {
+        description: 'Первые три идут в миниатюру карточки',
+      },
+    },
+    {
       name: 'description',
       type: 'textarea',
       label: 'Описание упражнения',

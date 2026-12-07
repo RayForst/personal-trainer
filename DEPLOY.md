@@ -154,7 +154,10 @@ sudo certbot --nginx -d trainer.scape-dev.com
 - **Перезапуск:** `pm2 restart personal-trainer`
 - **Остановка:** `pm2 stop personal-trainer`
 - **Статус:** `pm2 status`
-- **Обновление приложения:**
+- **Обновление приложения** — с ноутбука одной командой `pnpm deploy:vps`: сборка идёт
+  локально, сайт недоступен только на время рестарта (секунды). Подробности и откат —
+  в [deploy/README.md](deploy/README.md). Вручную на сервере, со сборкой на месте
+  (сайт лежит всю сборку):
   ```bash
   cd /opt/personal-trainer
   git pull
@@ -188,3 +191,79 @@ A    trainer.scape-dev.com    <IP-вашего-VPS>
 - MongoDB работает: `sudo systemctl status mongod`
 - Nginx работает: `sudo systemctl status nginx`
 
+
+## Ассистент («Консоль оператора»)
+
+Кнопка `>_ КОНСОЛЬ` (или ⌘K) открывает ассистента: текст или голос → записи в
+разделы терминала через Claude API. Для работы нужен ключ Anthropic:
+
+```bash
+# на сервере, под appuser
+echo 'ANTHROPIC_API_KEY=sk-ant-...' >> /opt/personal-trainer/.env
+su - appuser -c 'pm2 restart personal-trainer'
+```
+
+`deploy/update.sh` файл `.env` не трогает, ключ переживает редеплой. Без ключа
+консоль отвечает «Ассистент не настроен», остальной терминал работает как обычно.
+
+Необязательные переменные: `ASSISTANT_MODEL` (по умолчанию `claude-sonnet-5-5`; `claude-opus-5-5` точнее на сложных фразах, вдвое дороже),
+`ASSISTANT_EFFORT` (`low` по умолчанию; `medium`/`high` — точнее, но медленнее).
+
+Проверка без браузера (пишет в базу из `.env`!):
+
+```bash
+pnpm assistant "жим лёжа 4 по 8 на 80, тяга 3 по 10 на 60"
+```
+
+### Голос ассистента (ElevenLabs)
+
+Без ключа ассистент говорит встроенным голосом браузера. С ключом — нейросетевым
+голосом ElevenLabs через наш роут `/api/assistant/tts` (ключ наружу не уходит):
+
+```bash
+# локально — в .env проекта; на сервере — в /opt/personal-trainer/.env + pm2 restart
+ELEVENLABS_API_KEY=...
+ELEVENLABS_VOICE_ID=...      # id голоса из библиотеки; без него — русская Victoria
+ELEVENLABS_MODEL_ID=eleven_v4_turbo     # по умолчанию; eleven_flash_v2_5 — дешевле, но звучит плоско
+```
+
+Ключ: elevenlabs.io → профиль → API Keys → Create. Выбрать голос: Voices →
+Library, отфильтровать по русскому, добавить в My Voices, скопировать Voice ID.
+Список голосов аккаунта с id, будучи залогиненным в терминал:
+`GET /api/assistant/tts?voices=1`.
+
+Расход: примерно 80–150 символов на ответ; бесплатный план — 10 000 символов в месяц.
+
+## Безопасность (аудит 2026-10-18)
+
+Что сделано в коде:
+
+- **Сессия подписана.** Кука `auth_token` — HMAC-токен `v1.<истекает>.<подпись>`
+  на 7 дней, подпись от `AUTH_SECRET` (если не задан — `PAYLOAD_SECRET`). Раньше
+  кука была строкой `authenticated`, которую мог выставить кто угодно. После
+  деплоя все старые сессии недействительны — просто войти заново.
+- **Единая проверка** `isAuthenticated()` из `src/lib/auth.ts` во всех API-роутах
+  и серверных страницах; логин сравнивает креды за постоянное время.
+- **Лимиты запросов** (`src/lib/rate-limit.ts`, в памяти процесса; PM2 — один
+  инстанс): вход 10/15 мин с IP и 60/15 мин всего; ассистент 60/час с IP и
+  150/час всего; озвучка 120/час с IP, 15 000 символов/сутки с IP и 25 000/сутки
+  всего. Переопределяются через env: `ASSISTANT_RATE_PER_HOUR`,
+  `ASSISTANT_GLOBAL_RATE_PER_HOUR`, `TTS_RATE_PER_HOUR`, `TTS_CHARS_PER_DAY`,
+  `TTS_GLOBAL_CHARS_PER_DAY`.
+- **Заголовки**: nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy
+  (микрофон только себе), HSTS — в `next.config.mjs`.
+- Ключи `ANTHROPIC_API_KEY` и `ELEVENLABS_API_KEY` живут только в `.env` на
+  сервере и никогда не отдаются клиенту; все вызовы — через наши роуты.
+
+Что сделать руками (не в коде):
+
+1. **Лимит трат у провайдеров.** console.anthropic.com → Settings → Limits:
+   месячный лимит, например 20 $. ElevenLabs — предоплата, перерасход невозможен;
+   у ключа оставить только Text to Speech (+ Voices: Read по желанию).
+2. **Пароль админки Payload** (`/admin`) — длинный и уникальный: у неё своя
+   авторизация, наш cookie её не прикрывает. Опционально закрыть `/admin`
+   по IP в nginx.
+3. **Cloudflare**: включить Bot Fight Mode и правило Rate Limiting на
+   `/api/auth/login` (например 10 запросов/мин) — второй рубеж перед сервером.
+4. Регулярно: `pnpm audit` и обновления Ubuntu (unattended-upgrades уже
+   стоит, см. `deploy/harden.sh`).

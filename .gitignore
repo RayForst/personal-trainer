@@ -14,6 +14,7 @@
 
 # next.js
 /.next/
+/.next-deploy/
 /out/
 
 # production
@@ -52,3 +53,6 @@ node_modules/
 # PM2 logs
 /logs/
 *.log
+
+# дампы БД из push-data/pull-data
+/backups/

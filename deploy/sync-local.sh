@@ -28,6 +28,7 @@ rsync -avz \
   --exclude '.git' \
   --exclude 'node_modules' \
   --exclude '.next' \
+  --exclude '.next-deploy' \
   --exclude 'logs' \
   --exclude 'backups' \
   --exclude '.env' \

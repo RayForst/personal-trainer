@@ -85,6 +85,10 @@ export interface Config {
     'desired-expenses': DesiredExpense;
     incomes: Income;
     courses: Course;
+    programs: Program;
+    substances: Substance;
+    'substance-intakes': SubstanceIntake;
+    'assistant-notes': AssistantNote;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -110,6 +114,10 @@ export interface Config {
     'desired-expenses': DesiredExpensesSelect<false> | DesiredExpensesSelect<true>;
     incomes: IncomesSelect<false> | IncomesSelect<true>;
     courses: CoursesSelect<false> | CoursesSelect<true>;
+    programs: ProgramsSelect<false> | ProgramsSelect<true>;
+    substances: SubstancesSelect<false> | SubstancesSelect<true>;
+    'substance-intakes': SubstanceIntakesSelect<false> | SubstanceIntakesSelect<true>;
+    'assistant-notes': AssistantNotesSelect<false> | AssistantNotesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -192,6 +200,16 @@ export interface Media {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+  sizes?: {
+    thumb?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -274,6 +292,10 @@ export interface Exercise {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Первые три идут в миниатюру карточки
+   */
+  photos?: (string | Media)[] | null;
   description?: string | null;
   notes?: string | null;
   updatedAt: string;
@@ -650,6 +672,110 @@ export interface Course {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "programs".
+ */
+export interface Program {
+  id: string;
+  title: string;
+  goal?: (string | null) | Goal;
+  description?: string | null;
+  finalGoal?: string | null;
+  sessionsRequired: number;
+  stages?:
+    | {
+        kind: 'level' | 'test';
+        title: string;
+        description?: string | null;
+        /**
+         * Например: 15 минут ежедневно
+         */
+        frequency?: string | null;
+        cautions?: string | null;
+        /**
+         * Если задано — уровень закрыт, пока допуск не отмечен
+         */
+        gate?: string | null;
+        gateCleared?: boolean | null;
+        items?:
+          | {
+              exercise: string | Exercise;
+              label?: string | null;
+              sets?: number | null;
+              reps?: number | null;
+              repsMax?: number | null;
+              seconds?: number | null;
+              secondsMax?: number | null;
+              meters?: number | null;
+              weight?: number | null;
+              each?: ('leg' | 'direction') | null;
+              difficulty?: number | null;
+              develops?: string | null;
+              doneManually?: boolean | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "substances".
+ */
+export interface Substance {
+  id: string;
+  name: string;
+  kind: 'vitamin' | 'medication' | 'supplement';
+  dose?: number | null;
+  unit?: ('mg' | 'mcg' | 'g' | 'iu' | 'ml' | 'tablet' | 'capsule' | 'drop' | 'scoop') | null;
+  /**
+   * Снятая галочка убирает вещество из ежедневного списка приёма, история остаётся
+   */
+  active?: boolean | null;
+  /**
+   * Для комплексов: что внутри одной таблетки/порции. У простого вещества (один витамин) состав пуст
+   */
+  components?:
+    | {
+        name: string;
+        amount?: number | null;
+        /**
+         * Как на этикетке: мг, мкг, мкг RE, мг α-TE, МЕ…
+         */
+        unit?: string | null;
+        nrv?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "substance-intakes".
+ */
+export interface SubstanceIntake {
+  id: string;
+  substance: string | Substance;
+  date: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "assistant-notes".
+ */
+export interface AssistantNote {
+  id: string;
+  text: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -743,6 +869,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'courses';
         value: string | Course;
+      } | null)
+    | ({
+        relationTo: 'programs';
+        value: string | Program;
+      } | null)
+    | ({
+        relationTo: 'substances';
+        value: string | Substance;
+      } | null)
+    | ({
+        relationTo: 'substance-intakes';
+        value: string | SubstanceIntake;
+      } | null)
+    | ({
+        relationTo: 'assistant-notes';
+        value: string | AssistantNote;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -825,6 +967,20 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+  sizes?:
+    | T
+    | {
+        thumb?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -924,6 +1080,7 @@ export interface ExercisesSelect<T extends boolean = true> {
         contribution?: T;
         id?: T;
       };
+  photos?: T;
   description?: T;
   notes?: T;
   updatedAt?: T;
@@ -1074,6 +1231,91 @@ export interface CoursesSelect<T extends boolean = true> {
   backgroundImageUrl?: T;
   backgroundImage?: T;
   backgroundGradient?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "programs_select".
+ */
+export interface ProgramsSelect<T extends boolean = true> {
+  title?: T;
+  goal?: T;
+  description?: T;
+  finalGoal?: T;
+  sessionsRequired?: T;
+  stages?:
+    | T
+    | {
+        kind?: T;
+        title?: T;
+        description?: T;
+        frequency?: T;
+        cautions?: T;
+        gate?: T;
+        gateCleared?: T;
+        items?:
+          | T
+          | {
+              exercise?: T;
+              label?: T;
+              sets?: T;
+              reps?: T;
+              repsMax?: T;
+              seconds?: T;
+              secondsMax?: T;
+              meters?: T;
+              weight?: T;
+              each?: T;
+              difficulty?: T;
+              develops?: T;
+              doneManually?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "substances_select".
+ */
+export interface SubstancesSelect<T extends boolean = true> {
+  name?: T;
+  kind?: T;
+  dose?: T;
+  unit?: T;
+  active?: T;
+  components?:
+    | T
+    | {
+        name?: T;
+        amount?: T;
+        unit?: T;
+        nrv?: T;
+        id?: T;
+      };
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "substance-intakes_select".
+ */
+export interface SubstanceIntakesSelect<T extends boolean = true> {
+  substance?: T;
+  date?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "assistant-notes_select".
+ */
+export interface AssistantNotesSelect<T extends boolean = true> {
+  text?: T;
   updatedAt?: T;
   createdAt?: T;
 }

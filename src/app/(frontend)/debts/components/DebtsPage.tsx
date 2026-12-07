@@ -1,5 +1,7 @@
 'use client'
 
+import { useTerminalDataChanged } from '@/lib/terminal-events'
+
 import React, { useEffect, useState, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { X, Pencil, CheckCircle2 } from 'lucide-react'
@@ -210,6 +212,11 @@ export default function DebtsPage() {
     }
     fetchRecords()
   }, [month, year, monthParam, yearParam, fetchRecords, router])
+
+  // Записи ассистента (консоль оператора) — перечитываем списки
+  useTerminalDataChanged(() => {
+    fetchRecords()
+  })
 
   const handleEdit = (r: DebtRecord) => {
     setEditingDebtId(r.id)

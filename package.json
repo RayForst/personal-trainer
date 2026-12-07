@@ -21,11 +21,17 @@
     "seed:courses": "pnpm exec tsx scripts/seed-courses.ts",
     "deploy:vps": "bash deploy/push.sh",
     "deploy:vps:media": "bash deploy/push.sh --with-media",
+    "deploy:vps:remote": "bash deploy/push.sh --remote-build",
     "data:push": "bash deploy/push-data.sh",
     "data:pull": "bash deploy/pull-data.sh",
-    "data:link": "pnpm exec tsx scripts/link-exercises-by-name.ts"
+    "data:link": "pnpm exec tsx scripts/link-exercises-by-name.ts",
+    "data:normalize": "pnpm exec tsx scripts/normalize-history.ts",
+    "program:seed": "pnpm exec tsx scripts/seed-footwork-program.ts",
+    "program:seed:gym": "pnpm exec tsx scripts/seed-gym-programs.ts",
+    "assistant": "pnpm exec tsx scripts/assistant-try.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.133.0",
     "@hello-pangea/dnd": "^18.0.1",
     "@payloadcms/db-mongodb": "3.86.0",
     "@payloadcms/next": "3.86.0",
@@ -46,7 +52,8 @@
     "react-dom": "19.1.0",
     "sharp": "0.34.2",
     "sonner": "^2.0.7",
-    "three": "^0.183.1"
+    "three": "^0.183.1",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.5",

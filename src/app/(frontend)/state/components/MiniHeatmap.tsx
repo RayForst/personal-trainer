@@ -18,21 +18,23 @@ interface MiniHeatmapProps {
   selectedDate?: string
   /** Клик по ячейке — выбрать день (без перехода) */
   onSelectDate: (date: string) => void
-  /** «Открыть ↗» — полноценная вкладка «История» */
-  onOpen: () => void
+  /** «Открыть ↗» — переход к полной истории; без колбэка кнопки нет */
+  onOpen?: () => void
+  /** Подпись над сеткой */
+  title?: string
   className?: string
 }
 
 /**
- * Компактная тепловая карта для главного экрана «Тело».
- * Клик по ячейке выбирает день: его тренировки показываются в панели
- * «Моё состояние» на этой же странице.
+ * Компактная тепловая карта за год — обзор наверху вкладки «История» («Тело»).
+ * Клик по ячейке выбирает день: его тренировки открываются рядом с полной сеткой.
  */
 export default function MiniHeatmap({
   workouts,
   selectedDate,
   onSelectDate,
   onOpen,
+  title = '// ИСТОРИЯ ТРЕНИРОВОК',
   className = '',
 }: MiniHeatmapProps) {
   // Карта тренировок по датам (пропуски раскрываем на весь диапазон)
@@ -69,17 +71,44 @@ export default function MiniHeatmap({
     days.push({ date: ds, ws: byDate.get(ds) || [] })
   }
 
+  // Подписи месяцев над колонками-неделями: у недели, в которую попало 1-е число.
+  // Первая колонка (и первая видимая на мобиле, 26-я) подписывается всегда,
+  // если следующий месяц не начинается вплотную — иначе подписи налезут.
+  const monthLabel = (date: string) =>
+    new Date(`${date}T12:00:00`).toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '')
+  const weekStartsMonth = (w: number) =>
+    days.slice(w * 7, w * 7 + 7).some((d) => d.date.endsWith('-01'))
+  const months = Array.from({ length: WEEKS }, (_, w) => {
+    const first = days[w * 7].date
+    const monthDay = days.slice(w * 7, w * 7 + 7).find((d) => d.date.endsWith('-01'))
+    if (monthDay) return { text: monthLabel(monthDay.date), mobileOnly: false }
+    const isEdge = w === 0 || w === WEEKS / 2
+    if (isEdge && !weekStartsMonth(w + 1) && !weekStartsMonth(w + 2)) {
+      return { text: monthLabel(first), mobileOnly: w !== 0 }
+    }
+    return { text: '', mobileOnly: false }
+  })
+
   return (
     <div className={`bg-white rounded-xl p-3 shadow-sm ${className}`}>
       <div className="flex items-center justify-between mb-2">
-        <span className="t-subtle-title">{'// ИСТОРИЯ ТРЕНИРОВОК'}</span>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="bg-transparent border-none p-0 text-[11px] text-gray-500 uppercase tracking-[0.15em] cursor-pointer hover:text-gray-800"
-        >
-          Открыть ↗
-        </button>
+        <span className="t-subtle-title">{title}</span>
+        {onOpen && (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="bg-transparent border-none p-0 text-[11px] text-gray-500 uppercase tracking-[0.15em] cursor-pointer hover:text-gray-800"
+          >
+            Открыть ↗
+          </button>
+        )}
+      </div>
+      <div className="mini-heatmap-months" aria-hidden="true">
+        {months.map((m, w) => (
+          <span key={w} className={m.mobileOnly ? 'mini-heatmap-month--mobile' : undefined}>
+            {m.text}
+          </span>
+        ))}
       </div>
       <div className="mini-heatmap-grid">
         {days.map((day) => (

@@ -1,15 +1,18 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import type { Workout } from '@/payload-types'
 import EditableWorkoutCard from './EditableWorkoutCard'
+import { sessionTrends, type SessionTrend } from '@/lib/buffs'
 
 interface WorkoutListProps {
   initialWorkouts: Workout[]
   onWorkoutUpdate?: (updatedWorkout: Workout) => void
   onWorkoutDelete?: (workoutId: string) => void
   onWorkoutCopy?: (newWorkout: Workout) => void
+  /** Вся история тренировок — чтобы сравнить упражнения с прошлым разом */
+  historyWorkouts?: Workout[]
 }
 
 export default function WorkoutList({
@@ -17,8 +20,20 @@ export default function WorkoutList({
   onWorkoutUpdate,
   onWorkoutDelete,
   onWorkoutCopy,
+  historyWorkouts,
 }: WorkoutListProps) {
   const [workouts, setWorkouts] = useState(initialWorkouts)
+
+  // Динамика упражнений по дням: день → (ключ упражнения → тренд)
+  const trendsByDay = useMemo(() => {
+    const map = new Map<string, Map<string, SessionTrend>>()
+    if (!historyWorkouts?.length) return map
+    workouts.forEach((w) => {
+      const day = new Date(w.date).toISOString().split('T')[0]
+      if (!map.has(day)) map.set(day, sessionTrends(historyWorkouts, day))
+    })
+    return map
+  }, [historyWorkouts, workouts])
 
   // Синхронизируем состояние с новыми initialWorkouts
   useEffect(() => {
@@ -50,7 +65,7 @@ export default function WorkoutList({
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-1">
       {workouts.map((workout) => (
         <EditableWorkoutCard
           key={workout.id}
@@ -58,6 +73,7 @@ export default function WorkoutList({
           onDelete={handleDelete}
           onUpdate={handleUpdate}
           onCopy={onWorkoutCopy}
+          trends={trendsByDay.get(new Date(workout.date).toISOString().split('T')[0])}
         />
       ))}
     </div>

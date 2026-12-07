@@ -1,8 +1,9 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { Pencil, Trash2, Plus, X, Link2 } from 'lucide-react'
+import { Pencil, Trash2, Plus, X, Link2, Camera, ChevronLeft, ChevronRight } from 'lucide-react'
 import { showToast } from '@/lib/toast'
+import { useTerminalDataChanged } from '@/lib/terminal-events'
 import { confirmAction } from '../../components/ConfirmDialog'
 import { invalidateExerciseCatalog } from '../../components/ExercisePicker'
 import { EXERCISE_TYPES, type ExerciseType } from '@/lib/exercises'
@@ -24,10 +25,34 @@ interface FormMuscleGroupEntry {
   contribution: number
 }
 
+/** Фото упражнения: полный размер и миниатюра (у старых файлов миниатюры нет — тогда оригинал) */
+interface ExercisePhoto {
+  id: string
+  url: string
+  thumbUrl: string
+}
+
+interface MediaDoc {
+  id: string
+  url?: string | null
+  sizes?: { thumb?: { url?: string | null } | null } | null
+}
+
+const MAX_PHOTOS = 6
+
+/** Поле photos из API (развёрнутые документы media) → плоский список с адресами */
+const toPhotos = (value: (string | MediaDoc)[] | null | undefined): ExercisePhoto[] =>
+  (value ?? []).flatMap((m) =>
+    typeof m === 'object' && m && m.url
+      ? [{ id: m.id, url: m.url, thumbUrl: m.sizes?.thumb?.url || m.url }]
+      : [],
+  )
+
 interface Exercise {
   id: string
   name: string
   exerciseType: ExerciseType
+  photos?: (string | MediaDoc)[] | null
   muscleGroups?: MuscleGroupEntry[] | null
   description?: string | null
   notes?: string | null
@@ -64,8 +89,47 @@ const emptyForm = {
   name: '',
   exerciseType: 'strength' as ExerciseType,
   muscleGroups: [] as FormMuscleGroupEntry[],
+  photos: [] as ExercisePhoto[],
   description: '',
   notes: '',
+}
+
+/**
+ * Миниатюра карточки — коллаж из первых трёх фото: одно — во всю плитку,
+ * два — пополам, три — большое слева и два друг над другом справа.
+ */
+function PhotoCollage({ photos, onOpen }: { photos: ExercisePhoto[]; onOpen: () => void }) {
+  const box = 'w-[88px] h-[66px] sm:w-[132px] sm:h-[96px] shrink-0 rounded-lg overflow-hidden border border-gray-200'
+  if (photos.length === 0) {
+    return (
+      <div className={`${box} flex items-center justify-center text-gray-400 opacity-40`} aria-hidden>
+        <Camera size={22} strokeWidth={1.5} />
+      </div>
+    )
+  }
+  const shown = photos.slice(0, 3)
+  const img = (p: ExercisePhoto, cls = '') => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img key={p.id} src={p.thumbUrl} alt="" loading="lazy" className={`w-full h-full object-cover min-h-0 min-w-0 ${cls}`} />
+  )
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={`Фото: ${photos.length}`}
+      aria-label={`Открыть фото (${photos.length})`}
+      className={`${box} relative p-0 bg-transparent cursor-pointer grid gap-px ${
+        shown.length === 1 ? 'grid-cols-1' : shown.length === 2 ? 'grid-cols-2' : 'grid-cols-[3fr_2fr] grid-rows-2'
+      }`}
+    >
+      {shown.map((p, i) => img(p, shown.length === 3 && i === 0 ? 'row-span-2' : ''))}
+      {photos.length > 3 && (
+        <span className="absolute right-1 bottom-1 text-[11px] leading-none px-1 py-0.5 rounded bg-black/70 text-white">
+          +{photos.length - 3}
+        </span>
+      )}
+    </button>
+  )
 }
 
 interface ExercisesPageProps {
@@ -83,6 +147,9 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
   const [linkingExercise, setLinkingExercise] = useState<Exercise | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  /** Просмотр фото: чьи и какое по счёту */
+  const [viewer, setViewer] = useState<{ name: string; photos: ExercisePhoto[]; index: number } | null>(null)
 
   // Фильтры
   const [filterMuscleGroup, setFilterMuscleGroup] = useState('')
@@ -128,6 +195,11 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
     fetchExercises()
   }, [fetchExercises])
 
+  // Ассистент пишет мимо формы (новое упражнение, фото из сети) — перечитать список
+  useTerminalDataChanged((detail) => {
+    if (!detail.collections || detail.collections.includes('exercises')) fetchExercises()
+  })
+
   const openCreateModal = () => {
     setEditingExercise(null)
     setForm(emptyForm)
@@ -145,6 +217,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
             contribution: e.contribution,
           }))
         : [],
+      photos: toPhotos(exercise.photos),
       description: exercise.description || '',
       notes: exercise.notes || '',
     })
@@ -171,6 +244,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
 
       const payload = {
         ...form,
+        photos: form.photos.map((p) => p.id),
         muscleGroups: form.muscleGroups.map((e) => ({
           muscleGroup: e.muscleGroup,
           contribution: e.contribution,
@@ -193,6 +267,36 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
       showToast.error('Ошибка сохранения')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handlePhotoFiles = async (list: FileList | null) => {
+    const files = Array.from(list ?? [])
+    if (files.length === 0) return
+    const room = MAX_PHOTOS - form.photos.length
+    if (room <= 0) {
+      showToast.error(`Не больше ${MAX_PHOTOS} фото на упражнение`)
+      return
+    }
+    if (files.length > room) showToast.error(`Добавлю только ${room}: лимит ${MAX_PHOTOS} фото`)
+    const body = new FormData()
+    files.slice(0, room).forEach((f) => body.append('files', f))
+    setUploading(true)
+    try {
+      const res = await fetch('/api/exercises/photos', { method: 'POST', body })
+      const data = (await res.json().catch(() => ({}))) as {
+        photos?: Array<{ id: string; url: string | null; thumbUrl: string | null }>
+        error?: string
+      }
+      if (!res.ok) throw new Error(data.error || 'Ошибка загрузки фото')
+      const added = (data.photos ?? []).flatMap((p) =>
+        p.url ? [{ id: p.id, url: p.url, thumbUrl: p.thumbUrl || p.url }] : [],
+      )
+      setForm((f) => ({ ...f, photos: [...f.photos, ...added].slice(0, MAX_PHOTOS) }))
+    } catch (error) {
+      showToast.error(error instanceof Error ? error.message : 'Ошибка загрузки фото')
+    } finally {
+      setUploading(false)
     }
   }
 
@@ -223,7 +327,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
 
   const content = (
     <main className="center-content flex-1 min-h-0 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
-        <div className="w-full max-w-[900px] mx-auto">
+        <div className="w-full max-w-[1500px] mx-auto">
           {/* Заголовок */}
           <div className="flex justify-between items-center gap-4 flex-wrap mb-6">
             <h1 className="m-0 t-page-title">Упражнения</h1>
@@ -292,15 +396,21 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 : 'Нет упражнений. Добавьте первое упражнение!'}
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               {exercises.map((exercise) => (
                 <div
                   key={exercise.id}
-                  className="bg-white rounded-xl p-5 shadow-sm transition-all hover:shadow-md"
+                  className="bg-white rounded-xl p-5 shadow-sm transition-all hover:shadow-md min-w-0"
                 >
-                  <div className="flex justify-between items-start gap-4">
-                    <div>
-                      <h3 className="m-0 mb-2 t-card-title">{exercise.name}</h3>
+                  <div className="flex items-start gap-4">
+                    <PhotoCollage
+                      photos={toPhotos(exercise.photos)}
+                      onOpen={() =>
+                        setViewer({ name: exercise.name, photos: toPhotos(exercise.photos), index: 0 })
+                      }
+                    />
+                    <div className="flex-1 min-w-0">
+                      <h3 className="m-0 mb-2 t-card-title break-words">{exercise.name}</h3>
                       <div className="flex gap-2 flex-wrap">
                         <span
                           className={`term-tag ${
@@ -356,6 +466,51 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
           )}
         </div>
 
+        {/* Просмотр фото упражнения */}
+        {viewer && (
+          <div
+            className="fixed inset-0 bg-black/85 flex flex-col items-center justify-center z-[1100] p-4 gap-3"
+            onClick={() => setViewer(null)}
+            role="dialog"
+            aria-label={`Фото: ${viewer.name}`}
+          >
+            <div className="flex items-center gap-3 max-w-full" onClick={(e) => e.stopPropagation()}>
+              {viewer.photos.length > 1 && (
+                <button
+                  type="button"
+                  className="flex items-center justify-center w-10 h-10 shrink-0 rounded-md bg-gray-100 border border-gray-200 text-green-600"
+                  onClick={() =>
+                    setViewer({ ...viewer, index: (viewer.index - 1 + viewer.photos.length) % viewer.photos.length })
+                  }
+                  aria-label="Предыдущее фото"
+                >
+                  <ChevronLeft size={20} aria-hidden />
+                </button>
+              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={viewer.photos[viewer.index].url}
+                alt={viewer.name}
+                className="max-w-[min(1100px,calc(100vw-8rem))] max-h-[80vh] object-contain rounded-lg border border-gray-200"
+              />
+              {viewer.photos.length > 1 && (
+                <button
+                  type="button"
+                  className="flex items-center justify-center w-10 h-10 shrink-0 rounded-md bg-gray-100 border border-gray-200 text-green-600"
+                  onClick={() => setViewer({ ...viewer, index: (viewer.index + 1) % viewer.photos.length })}
+                  aria-label="Следующее фото"
+                >
+                  <ChevronRight size={20} aria-hidden />
+                </button>
+              )}
+            </div>
+            <div className="text-sm text-gray-500">
+              {viewer.name}
+              {viewer.photos.length > 1 ? ` · ${viewer.index + 1} из ${viewer.photos.length}` : ''}
+            </div>
+          </div>
+        )}
+
         {/* Модалка «Привязать историю» */}
         {linkingExercise && (
           <LinkHistoryModal
@@ -372,7 +527,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
             onClick={closeModal}
           >
             <div
-              className="bg-white rounded-xl w-full max-w-[600px] max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col"
+              className="bg-white rounded-xl w-full max-w-[600px] lg:max-w-[1040px] max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
@@ -387,145 +542,200 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 </button>
               </div>
               <form className="p-6 flex flex-col gap-6" onSubmit={handleSubmit}>
-                <div className="flex flex-col gap-2">
-                  <label className="font-semibold text-gray-600 text-sm">Название *</label>
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="Название упражнения"
-                    className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
-                    required
-                    autoFocus
-                  />
-                </div>
+                {/* На десктопе две колонки: слева что это за упражнение, справа — тип и группы мышц */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+                  <div className="flex flex-col gap-6 min-w-0">
+                    <div className="flex flex-col gap-2">
+                      <label className="font-semibold text-gray-600 text-sm">Название *</label>
+                      <input
+                        type="text"
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        placeholder="Название упражнения"
+                        className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
+                        required
+                        autoFocus
+                      />
+                    </div>
 
-                <div className="flex flex-col gap-2">
-                  <label className="font-semibold text-gray-600 text-sm">Тип упражнения</label>
-                  <select
-                    value={form.exerciseType}
-                    onChange={(e) =>
-                      setForm({ ...form, exerciseType: e.target.value as ExerciseType })
-                    }
-                    className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
-                  >
-                    {EXERCISE_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <div className="flex flex-col gap-2">
+                      <label className="font-semibold text-gray-600 text-sm">
+                        Фото (до {MAX_PHOTOS}, первые три — в миниатюру)
+                      </label>
+                      <div className="flex gap-2 flex-wrap">
+                        {form.photos.map((p, idx) => (
+                          <div
+                            key={p.id}
+                            className="relative w-24 h-24 rounded-lg overflow-hidden border border-gray-200"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={p.thumbUrl} alt="" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, photos: form.photos.filter((_, i) => i !== idx) })
+                              }
+                              className="absolute top-1 right-1 flex items-center justify-center w-6 h-6 rounded bg-black/70 text-red-500 hover:text-red-600"
+                              title="Убрать фото"
+                              aria-label="Убрать фото"
+                            >
+                              <X size={14} strokeWidth={2.5} aria-hidden />
+                            </button>
+                          </div>
+                        ))}
+                        {form.photos.length < MAX_PHOTOS && (
+                          <label
+                            className={`flex flex-col items-center justify-center gap-1 w-24 h-24 border-2 border-dashed border-gray-300 rounded-lg text-xs text-gray-600 transition-colors ${
+                              uploading ? 'opacity-50 cursor-wait' : 'cursor-pointer hover:border-green-600 hover:text-gray-800'
+                            }`}
+                          >
+                            <Camera size={20} strokeWidth={1.75} aria-hidden />
+                            {uploading ? 'Загрузка…' : 'Добавить'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              className="hidden"
+                              disabled={uploading}
+                              onChange={(e) => {
+                                void handlePhotoFiles(e.target.files)
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
 
-                <div className="flex flex-col gap-2">
-                  <label className="font-semibold text-gray-600 text-sm">
-                    Группы мышц (с примерным вкладом в %)
-                  </label>
-                  <div className="flex flex-col gap-2">
-                    {form.muscleGroups.map((entry, idx) => (
-                      <div key={idx} className="flex gap-2 items-center">
-                        <select
-                          value={entry.muscleGroup}
-                          onChange={(e) =>
-                            setForm({
-                              ...form,
-                              muscleGroups: form.muscleGroups.map((g, i) =>
-                                i === idx ? { ...g, muscleGroup: e.target.value } : g,
-                              ),
-                            })
-                          }
-                          className="flex-1 py-2.5 px-3 border-2 border-gray-200 rounded-lg text-sm bg-white cursor-pointer transition-colors focus:outline-none focus:border-blue-600"
-                        >
-                          {muscleGroupOptions.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.name}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="number"
-                          min={1}
-                          max={100}
-                          value={entry.contribution}
-                          onChange={(e) =>
-                            setForm({
-                              ...form,
-                              muscleGroups: form.muscleGroups.map((g, i) =>
-                                i === idx
-                                  ? { ...g, contribution: parseInt(e.target.value, 10) || 0 }
-                                  : g,
-                              ),
-                            })
-                          }
-                          className="w-16 py-2.5 px-2 border-2 border-gray-200 rounded-lg text-sm text-center transition-colors focus:outline-none focus:border-blue-600"
-                          placeholder="%"
-                        />
-                        <span className="text-gray-500 text-sm shrink-0">%</span>
+                    <div className="flex flex-col gap-2">
+                      <label className="font-semibold text-gray-600 text-sm">Описание</label>
+                      <textarea
+                        value={form.description}
+                        onChange={(e) => setForm({ ...form, description: e.target.value })}
+                        placeholder="Описание техники выполнения..."
+                        rows={3}
+                        className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <label className="font-semibold text-gray-600 text-sm">Заметки</label>
+                      <textarea
+                        value={form.notes}
+                        onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                        placeholder="Дополнительные заметки..."
+                        rows={2}
+                        className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-6 min-w-0">
+                    <div className="flex flex-col gap-2">
+                      <label className="font-semibold text-gray-600 text-sm">Тип упражнения</label>
+                      <select
+                        value={form.exerciseType}
+                        onChange={(e) =>
+                          setForm({ ...form, exerciseType: e.target.value as ExerciseType })
+                        }
+                        className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
+                      >
+                        {EXERCISE_TYPES.map((t) => (
+                          <option key={t.value} value={t.value}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <label className="font-semibold text-gray-600 text-sm">
+                        Группы мышц (с примерным вкладом в %)
+                      </label>
+                      <div className="flex flex-col gap-2">
+                        {form.muscleGroups.map((entry, idx) => (
+                          <div key={idx} className="flex gap-2 items-center">
+                            <select
+                              value={entry.muscleGroup}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  muscleGroups: form.muscleGroups.map((g, i) =>
+                                    i === idx ? { ...g, muscleGroup: e.target.value } : g,
+                                  ),
+                                })
+                              }
+                              className="flex-1 py-2.5 px-3 border-2 border-gray-200 rounded-lg text-sm bg-white cursor-pointer transition-colors focus:outline-none focus:border-blue-600"
+                            >
+                              {muscleGroupOptions.map((g) => (
+                                <option key={g.id} value={g.id}>
+                                  {g.name}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={entry.contribution}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  muscleGroups: form.muscleGroups.map((g, i) =>
+                                    i === idx
+                                      ? { ...g, contribution: parseInt(e.target.value, 10) || 0 }
+                                      : g,
+                                  ),
+                                })
+                              }
+                              className="w-16 py-2.5 px-2 border-2 border-gray-200 rounded-lg text-sm text-center transition-colors focus:outline-none focus:border-blue-600"
+                              placeholder="%"
+                            />
+                            <span className="text-gray-500 text-sm shrink-0">%</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  muscleGroups: form.muscleGroups.filter((_, i) => i !== idx),
+                                })
+                              }
+                              className="p-2 rounded-md text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+                              title="Удалить"
+                            >
+                              <X size={18} strokeWidth={2} aria-hidden />
+                            </button>
+                          </div>
+                        ))}
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            const firstId = muscleGroupOptions[0]?.id
+                            if (!firstId) return
                             setForm({
                               ...form,
-                              muscleGroups: form.muscleGroups.filter((_, i) => i !== idx),
+                              muscleGroups: [
+                                ...form.muscleGroups,
+                                {
+                                  muscleGroup: firstId,
+                                  contribution: form.muscleGroups.length ? 10 : 100,
+                                },
+                              ],
                             })
-                          }
-                          className="p-2 rounded-md text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors"
-                          title="Удалить"
+                          }}
+                          disabled={!muscleGroupOptions.length}
+                          className="flex items-center gap-2 py-2 px-3 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-green-600 hover:text-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <X size={18} strokeWidth={2} aria-hidden />
+                          <Plus size={18} strokeWidth={2} aria-hidden />
+                          Добавить группу мышц
                         </button>
                       </div>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const firstId = muscleGroupOptions[0]?.id
-                        if (!firstId) return
-                        setForm({
-                          ...form,
-                          muscleGroups: [
-                            ...form.muscleGroups,
-                            {
-                              muscleGroup: firstId,
-                              contribution: form.muscleGroups.length ? 10 : 100,
-                            },
-                          ],
-                        })
-                      }}
-                      disabled={!muscleGroupOptions.length}
-                      className="flex items-center gap-2 py-2 px-3 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-green-600 hover:text-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <Plus size={18} strokeWidth={2} aria-hidden />
-                      Добавить группу мышц
-                    </button>
+                      {form.muscleGroups.length > 0 && (
+                        <p className="text-xs text-gray-500 mt-1">
+                          Сумма: {form.muscleGroups.reduce((s, e) => s + (e.contribution || 0), 0)}%
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  {form.muscleGroups.length > 0 && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      Сумма: {form.muscleGroups.reduce((s, e) => s + (e.contribution || 0), 0)}%
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <label className="font-semibold text-gray-600 text-sm">Описание</label>
-                  <textarea
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    placeholder="Описание техники выполнения..."
-                    rows={3}
-                    className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <label className="font-semibold text-gray-600 text-sm">Заметки</label>
-                  <textarea
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    placeholder="Дополнительные заметки..."
-                    rows={2}
-                    className="py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
-                  />
                 </div>
 
                 <div className="flex justify-between items-center mt-4 pt-4 border-t border-gray-200">
@@ -539,7 +749,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                   <button
                     type="submit"
                     className="py-3 px-6 bg-green-600 border-none rounded-md text-base font-semibold cursor-pointer transition-colors hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                    disabled={saving}
+                    disabled={saving || uploading}
                   >
                     {saving ? 'Сохранение...' : editingExercise ? 'Сохранить' : 'Создать'}
                   </button>

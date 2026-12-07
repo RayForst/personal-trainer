@@ -51,18 +51,21 @@ export function useSceneSetup(model: Group | null, mountRef: React.RefObject<HTM
     const handleResize = () => {
       const newWidth = mount.clientWidth
       const newHeight = mount.clientHeight
+      if (!newWidth || !newHeight) return
       renderer.setSize(newWidth, newHeight)
       camera.aspect = newWidth / newHeight
       camera.updateProjectionMatrix()
     }
 
-    window.addEventListener('resize', handleResize)
+    // Контейнер меняет размер не только с окном: ряды страницы «Тело» тянутся разделителем
+    const resizeObserver = new ResizeObserver(handleResize)
+    resizeObserver.observe(mount)
 
     return () => {
       if (mount.contains(renderer.domElement)) {
         mount.removeChild(renderer.domElement)
       }
-      window.removeEventListener('resize', handleResize)
+      resizeObserver.disconnect()
       controls.dispose()
       renderer.dispose()
     }

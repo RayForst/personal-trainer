@@ -19,18 +19,22 @@ import { showToast } from '@/lib/toast'
 import {
   getExerciseRefId,
   displayExerciseName,
+  exerciseGroupKey,
   EXERCISE_TYPES,
   type ExerciseType,
 } from '@/lib/exercises'
 import { confirmAction } from '@/app/(frontend)/components/ConfirmDialog'
 import ExercisePicker from '@/app/(frontend)/components/ExercisePicker'
 import CopyWorkoutModal from './CopyWorkoutModal'
+import type { SessionTrend } from '@/lib/buffs'
 
 interface EditableWorkoutCardProps {
   workout: Workout
   onDelete: (workoutId: string) => void
   onUpdate: (workoutId: string, updatedWorkout: Workout) => void
   onCopy?: (newWorkout: Workout) => void
+  /** Динамика упражнений дня относительно прошлого раза (ключ — exerciseGroupKey) */
+  trends?: Map<string, SessionTrend>
 }
 
 export default function EditableWorkoutCard({
@@ -38,6 +42,7 @@ export default function EditableWorkoutCard({
   onDelete,
   onUpdate,
   onCopy,
+  trends,
 }: EditableWorkoutCardProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
@@ -372,7 +377,7 @@ export default function EditableWorkoutCard({
 
   return (
     <div
-      className={`workout-card ${!isEditing ? '!pt-3' : ''} ${isCollapsed ? '!pb-3' : ''}`}
+      className={`workout-card !px-0 ${!isEditing ? `!pt-1 ${isCollapsed ? '!pb-1' : '!pb-2'}` : ''}`}
     >
       <div className={`workout-header ${isCollapsed ? '!mb-0 !pb-0' : ''}`}>
         {!isEditing && hasExpandableContent ? (
@@ -382,13 +387,13 @@ export default function EditableWorkoutCard({
             onClick={() => setIsExpanded((e) => !e)}
             aria-expanded={isExpanded}
           >
-            <span className="shrink-0 w-5 h-5 text-gray-600 inline-flex items-center justify-center" aria-hidden>
-              {isExpanded ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
+            <span className="workout-toggle-icon shrink-0 inline-flex items-center justify-center" aria-hidden>
+              {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             </span>
-            <h2>{editedWorkout.name}</h2>
+            <h2 className="t-subtle-title">{editedWorkout.name}</h2>
           </button>
         ) : (
-          <h2>{editedWorkout.name}</h2>
+          <h2 className="t-subtle-title">{editedWorkout.name}</h2>
         )}
         <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:gap-4">
           {workout.duration && (
@@ -912,14 +917,13 @@ export default function EditableWorkoutCard({
             <div className="exercises">
               {(editedWorkout.exercises || []).map((exercise, exerciseIndex) => {
                 const tonnage = calculateExerciseTonnage(exercise)
+                const trend = trends?.get(exerciseGroupKey(exercise))
                 return (
-                  <div key={exerciseIndex} className="exercise">
-                    <h3>
-                      {displayExerciseName(exercise)}
-                      {tonnage > 0 && (
-                        <span className="exercise-tonnage"> - {tonnage.toLocaleString()} кг</span>
-                      )}
-                    </h3>
+                  <div
+                    key={exerciseIndex}
+                    className={`exercise ${trend ? `exercise--${trend.status}` : ''} ${trend?.isRecord ? 'exercise--record' : ''}`}
+                  >
+                    <h3>{displayExerciseName(exercise)}</h3>
                     <div className="sets-compact">
                       {(exercise.sets || []).map((set, setIndex) => {
                         let setText = ''
@@ -960,12 +964,31 @@ export default function EditableWorkoutCard({
                           <span key={setIndex} className="inline whitespace-nowrap">
                             {setText}
                             {setIndex < (exercise.sets?.length || 0) - 1 && (
-                              <span className="text-[var(--color-border-muted)] mx-2 font-normal"> | </span>
+                              <span className="set-sep" aria-hidden>·</span>
                             )}
                           </span>
                         ) : null
                       })}
                     </div>
+                    {tonnage > 0 && (
+                      <span className="exercise-tonnage">{tonnage.toLocaleString('ru-RU')} кг</span>
+                    )}
+                    {trend && (
+                      <span className={`exercise-trend exercise-trend--${trend.status}`} title={trend.title}>
+                        {trend.isRecord ? (
+                          <>
+                            <span className="exercise-trend-pr">РЕКОРД</span>
+                            {trend.label}
+                          </>
+                        ) : trend.status === 'up' ? (
+                          `▲ ${trend.label}`
+                        ) : trend.status === 'down' ? (
+                          `▼ ${trend.label}`
+                        ) : (
+                          trend.label
+                        )}
+                      </span>
+                    )}
                   </div>
                 )
               })}

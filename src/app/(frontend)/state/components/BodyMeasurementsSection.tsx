@@ -1,5 +1,7 @@
 'use client'
 
+import { useTerminalDataChanged } from '@/lib/terminal-events'
+
 import React, { useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { showToast } from '@/lib/toast'
@@ -144,6 +146,11 @@ export default function BodyMeasurementsSection({ date }: BodyMeasurementsSectio
   useEffect(() => {
     fetchData()
   }, [date])
+
+  // Замер, записанный ассистентом, должен появиться без перезагрузки
+  useTerminalDataChanged(() => {
+    fetchData()
+  })
 
   const handleMeasurementChange = (key: string, value: string) => {
     setMeasurements((prev) => ({ ...prev, [key]: value }))

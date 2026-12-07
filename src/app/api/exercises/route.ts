@@ -1,17 +1,8 @@
 import { getPayload } from 'payload'
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import config from '@/payload.config'
-
-async function checkAuth(): Promise<boolean> {
-  try {
-    const cookieStore = await cookies()
-    const authToken = cookieStore.get('auth_token')
-    return authToken?.value === 'authenticated'
-  } catch {
-    return false
-  }
-}
+import { isAuthenticated as checkAuth } from '@/lib/auth'
+import { parsePhotoIds } from '@/lib/exercise-photos'
 
 export async function POST(request: NextRequest) {
   const authenticated = await checkAuth()
@@ -29,6 +20,7 @@ export async function POST(request: NextRequest) {
       muscleGroups: Array.isArray(body.muscleGroups) ? body.muscleGroups : [],
       description: body.description || null,
       notes: body.notes || null,
+      photos: parsePhotoIds(body.photos) ?? [],
     }
 
     const exercise = await payload.create({

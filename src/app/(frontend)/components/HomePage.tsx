@@ -138,9 +138,7 @@ export default function HomePage({
       {/* Центральная часть - История и статистика */}
       <main className="center-content flex-1 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
         {/* Сетка активности и тренировки за день: при выборе дня — две колонки 50/50 с плавной анимацией */}
-        <section
-          className="bg-white rounded-xl p-3 sm:p-8 shadow-sm flex flex-col md:flex-row gap-4 items-stretch w-full"
-        >
+        <section className="bg-white rounded-xl p-3 sm:p-8 shadow-sm flex flex-col md:flex-row gap-4 items-stretch w-full">
           <div
             className={`min-w-0 flex flex-col transition-[flex-basis] duration-300 ease-out ${selectedDate ? 'basis-full md:basis-1/2' : 'basis-full'}`}
           >
@@ -186,6 +184,7 @@ export default function HomePage({
                         onWorkoutUpdate={handleWorkoutUpdate}
                         onWorkoutDelete={handleWorkoutDelete}
                         onWorkoutCopy={handleWorkoutCopy}
+                        historyWorkouts={allWorkouts}
                       />
                     </div>
                   ) : (

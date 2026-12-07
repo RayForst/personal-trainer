@@ -81,9 +81,15 @@ export default function AddWorkoutForm({ templates, onSuccess, initialDate }: Ad
 
   const handleTemplateChange = (templateId: string) => {
     const template = templates.find((t) => t.id === templateId)
+    // Название подставляем из повторяемой тренировки (дата — отдельным полем),
+    // но не затираем то, что пользователь вписал руками: заменяем, только если
+    // поле пустое или в нём название ранее выбранной тренировки.
+    const prevTemplateName = templates.find((t) => t.id === formData.template)?.name ?? ''
+    const nameIsAuto = (name: string) => !name.trim() || name === prevTemplateName
     if (template) {
       setFormData((prev) => ({
         ...prev,
+        name: nameIsAuto(prev.name) ? template.name : prev.name,
         template: templateId,
         exercises:
           template.exercises?.map((exercise) => ({
@@ -101,9 +107,10 @@ export default function AddWorkoutForm({ templates, onSuccess, initialDate }: Ad
           })) || [],
       }))
     } else {
-      // Если шаблон не выбран, очищаем упражнения
+      // Если шаблон не выбран, очищаем упражнения (и подставленное название)
       setFormData((prev) => ({
         ...prev,
+        name: nameIsAuto(prev.name) ? '' : prev.name,
         template: '',
         exercises: [],
       }))
