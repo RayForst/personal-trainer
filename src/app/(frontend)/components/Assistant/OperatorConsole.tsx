@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { Mic, Play, RotateCcw, Send, Settings, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { emitTerminalDataChanged } from '@/lib/terminal-events'
 import { useSpeechInput, useSpeechOutput, type CloudVoicePrefs } from './useSpeech'
+import { Splitter, splitPaneStyle, useSplit } from '../Splitter'
 import YesFace, { feelingFromText, type FaceFeeling, type FaceMood } from './YesFace'
 
 /**
@@ -113,7 +114,7 @@ const VOICE_ID_RE = /^[A-Za-z0-9]{8,64}$/
 const VOICE_SAMPLE =
   'Привет, босс. Проверка связи. Записала: жим лёжа, четыре по восемь на восемьдесят. Что дальше?'
 /** Сообщений API-истории до принудительной новой сессии */
-const MAX_HISTORY = 40
+const MAX_HISTORY = 90
 const MAX_LOG = 200
 const SPEECH_LANG = 'ru-RU'
 /** Тихих прослушиваний подряд, после которых ждём нажатия микрофона */
@@ -223,11 +224,15 @@ const changeDockCount = (delta: number) => {
   dockListeners.forEach((l) => l())
 }
 
+const DOCK_SPLIT = { storageKey: 'terminal:dock-split', defaultValue: 0.667, min: 0.35, max: 0.85 }
+
 export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode }) {
   const isScreen = mode === 'screen'
   const isDock = mode === 'dock'
   /** Встроен в страницу (screen/dock): всегда на виду, будится первым жестом */
   const isEmbedded = isScreen || isDock
+  /** dock: доля ширины чата; остальное — панели-монитору с лицом */
+  const dockSplit = useSplit(DOCK_SPLIT)
   const pathname = usePathname()
   const docked = useSyncExternalStore(
     subscribeDock,
@@ -255,6 +260,8 @@ export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode
   const lastActiveRef = useRef(Date.now())
   /** Что случилось мимо модели (отмена записи) — уйдёт ей вместе со следующей репликой */
   const pendingNotesRef = useRef<string[]>([])
+  /** Хвост разговора текстом — на случай, когда историю приходится начать заново */
+  const recapRef = useRef('')
   const [hydrated, setHydrated] = useState(false)
   // Облачный голос: что доступно и что выбрано
   const [ttsInfo, setTtsInfo] = useState<TtsInfo | null>(null)
@@ -652,6 +659,18 @@ export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode
     [srAbort, ttsSetCloudVoice, ttsSpeak, ttsUnlock],
   )
 
+  useEffect(() => {
+    const lines: string[] = []
+    for (const e of log) {
+      if (e.kind === 'action') {
+        const details = e.details?.length ? ` (${e.details.join('; ')})` : ''
+        lines.push(`запись: ${e.label}${details}${e.undone ? ' — отменена' : ''}`)
+      } else if (e.kind === 'user') lines.push(`босс: ${e.text}`)
+      else if (e.kind === 'assistant') lines.push(`ты: ${e.text}`)
+    }
+    recapRef.current = lines.slice(-14).join('\n').slice(-6000)
+  }, [log])
+
   // Любое событие в разговоре — «не скучаю»; тик нужен, чтобы лицо само заметило тишину
   useEffect(() => {
     lastActiveRef.current = Date.now()
@@ -694,9 +713,12 @@ export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode
       setBusy(true)
 
       let historyToSend = historyRef.current
+      let recap: string | undefined
       if (historyToSend.length > MAX_HISTORY) {
         historyToSend = []
-        push({ kind: 'system', text: '// контекст переполнен — новая сессия' })
+        // Новая сессия не должна начинаться с чистого листа: передаём хвост разговора текстом
+        recap = recapRef.current
+        push({ kind: 'system', text: '// длинный разговор — продолжаю с краткой памятью' })
       }
 
       let spoken: string | undefined
@@ -712,6 +734,7 @@ export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode
               ? `${pendingNotesRef.current.map((n) => `[${n}]`).join(' ')} ${text}`
               : text,
             history: historyToSend,
+            recap,
             now: localNow(),
           }),
         })
@@ -1321,7 +1344,7 @@ export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode
     // Две панели — два элемента ряда родителя (.op-dock — display: contents)
     return (
       <section className="op-dock" aria-label="Секретарь терминала">
-        <div className="op-dock__cell op-dock__chat">
+        <div className="op-dock__cell op-dock__chat" style={splitPaneStyle(dockSplit.value, 0)}>
           <header className="op-panel__head">
             <span className="op-panel__title">{'// Чат'}</span>
             {resetBtn}
@@ -1329,8 +1352,9 @@ export default function OperatorConsole({ mode = 'panel' }: { mode?: ConsoleMode
           {logView}
           {inputRow}
         </div>
+        <Splitter split={dockSplit} orientation="cols" label="Граница между чатом и секретарём" />
         {/* Панель-монитор: двойная рамка (корпус + экран) вместо коробки вокруг лица */}
-        <div className="op-dock__cell op-dock__face">
+        <div className="op-dock__cell op-dock__face" style={splitPaneStyle(dockSplit.value, 1)}>
           <div className="op-dock__screen">
             <header className="op-panel__head">
               <span className="op-panel__title">{'// Секретарь'}</span>

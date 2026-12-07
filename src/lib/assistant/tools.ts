@@ -211,17 +211,110 @@ export function buildAssistantTools(ctx: ToolContext) {
     },
   })
 
+  const list_exercises = betaZodTool({
+    name: 'list_exercises',
+    description:
+      'Весь справочник упражнений одним списком: id, название, тип, сколько раз встречалось в тренировках и когда в последний раз. ВЫЗЫВАЙ ОДИН РАЗ перед записью или исправлением тренировки и сопоставляй названия САМА, по смыслу: «аддукция» = сведение ног, «подъём на квадры» = разгибание ног в тренажёре, «лег курл» = сгибание ног, «стэндинг калф» = подъём на носки стоя. Уверена, что это то же движение, — привязывай exercise_id. Подходят два похожих пункта — бери тот, что используется (uses больше, last свежее). Нет подходящего по смыслу — записывай по названию без id.',
+    inputSchema: z.object({}),
+    run: async () => {
+      const [catalogRes, workoutsRes] = await Promise.all([
+        payload.find({ collection: 'exercises', pagination: false, depth: 0, sort: 'name' }),
+        payload.find({ collection: 'workouts', pagination: false, depth: 0, sort: '-date' }),
+      ])
+      const usage = new Map<string, { uses: number; last: string | null }>()
+      for (const w of workoutsRes.docs as Workout[]) {
+        for (const e of w.exercises || []) {
+          const id = typeof e.exercise === 'string' ? e.exercise : e.exercise?.id
+          if (!id) continue
+          const u = usage.get(id) ?? { uses: 0, last: null }
+          u.uses += 1
+          if (!u.last) u.last = dayOf(w.date) // тренировки идут от новых к старым
+          usage.set(id, u)
+        }
+      }
+      return json({
+        exercises: (catalogRes.docs as Exercise[]).map((ex) => ({
+          exercise_id: ex.id,
+          name: ex.name,
+          type: ex.exerciseType,
+          uses: usage.get(ex.id)?.uses ?? 0,
+          last: usage.get(ex.id)?.last ?? null,
+        })),
+      })
+    },
+  })
+
+  /** Упражнения тренировки — одна схема для записи и для исправления */
+  const WorkoutExercises = z
+    .array(
+      z.object({
+        name: z.string().min(1).describe('название упражнения как в справочнике (или как сказал оператор)'),
+        exercise_id: z.string().optional().describe('id из list_exercises / find_exercises, если упражнение найдено'),
+        type: EXERCISE_TYPE,
+        sets: z
+          .array(
+            z.object({
+              reps: z.string().optional(),
+              weight: z.string().optional().describe('кг, только для strength'),
+              duration: z.string().optional().describe('мм:сс'),
+              distance: z.string().optional().describe('км'),
+              notes: z.string().optional(),
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .min(1)
+
+  /** Привести упражнения из ввода модели к виду записи; название и тип привязанных берём из справочника */
+  const resolveExercises = async (input: z.infer<typeof WorkoutExercises>) => {
+    const exercises = []
+    for (const ex of input) {
+      // Проверяем id: битый id уронит запись на уровне Mongo
+      let found: Exercise | null = null
+      if (ex.exercise_id) {
+        try {
+          found = (await payload.findByID({ collection: 'exercises', id: ex.exercise_id, depth: 0 })) as Exercise
+        } catch {
+          found = null
+        }
+      }
+      exercises.push({
+        exercise: found ? found.id : null,
+        name: found ? found.name : ex.name,
+        exerciseType: found ? found.exerciseType : ex.type,
+        sets: ex.sets.map((s) => ({
+          reps: s.reps ?? null,
+          weight: s.weight ?? null,
+          duration: s.duration ?? null,
+          distance: s.distance ?? null,
+          notes: s.notes ?? null,
+        })),
+      })
+    }
+    return exercises
+  }
+
   const get_recent_workouts = betaZodTool({
     name: 'get_recent_workouts',
     description:
-      'Последние тренировки (без пропусков): дата, название, упражнения с подходами. Нужно для «повтори прошлую тренировку», «как в среду», «что я делал на той неделе».',
+      'Тренировки (без пропусков): id, дата, название, упражнения с подходами и привязкой к справочнику. Без date — последние по дате тренировки («повтори прошлую», «что я делал на той неделе»). С date — все тренировки именно этого дня, в том числе давние и только что записанные задним числом: так ищи запись, которую надо исправить.',
     inputSchema: z.object({
       limit: z.number().int().min(1).max(20).default(5),
+      date: DateStr.optional().describe('конкретный день; если задан, limit не действует'),
     }),
-    run: async ({ limit }) => {
+    run: async ({ limit, date }) => {
       const res = await payload.find({
         collection: 'workouts',
-        where: { isSkip: { not_equals: true } },
+        where: date
+          ? {
+              and: [
+                { isSkip: { not_equals: true } },
+                { date: { greater_than_equal: `${date}T00:00:00.000Z` } },
+                { date: { less_than_equal: `${date}T23:59:59.999Z` } },
+              ],
+            }
+          : { isSkip: { not_equals: true } },
         sort: '-date',
         limit,
         depth: 0,
@@ -254,53 +347,10 @@ export function buildAssistantTools(ctx: ToolContext) {
         .describe('название тренировки: «Грудь/трицепс», «Бокс», «Ноги». Если оператор не назвал — короткое по составу'),
       duration_min: z.number().int().positive().optional().describe('длительность всей тренировки в минутах'),
       notes: z.string().optional().describe('общие заметки, если оператор что-то добавил'),
-      exercises: z
-        .array(
-          z.object({
-            name: z.string().min(1).describe('название упражнения как в справочнике (или как сказал оператор)'),
-            exercise_id: z.string().optional().describe('id из find_exercises, если упражнение найдено'),
-            type: EXERCISE_TYPE,
-            sets: z
-              .array(
-                z.object({
-                  reps: z.string().optional(),
-                  weight: z.string().optional().describe('кг, только для strength'),
-                  duration: z.string().optional().describe('мм:сс'),
-                  distance: z.string().optional().describe('км'),
-                  notes: z.string().optional(),
-                }),
-              )
-              .min(1),
-          }),
-        )
-        .min(1),
+      exercises: WorkoutExercises,
     }),
     run: async (input) => {
-      // Проверяем id из справочника: битый id уронит создание на уровне Mongo
-      const exercises = []
-      for (const ex of input.exercises) {
-        let ref: string | null = null
-        if (ex.exercise_id) {
-          try {
-            const found = await payload.findByID({ collection: 'exercises', id: ex.exercise_id, depth: 0 })
-            ref = found ? found.id : null
-          } catch {
-            ref = null
-          }
-        }
-        exercises.push({
-          exercise: ref,
-          name: ex.name,
-          exerciseType: ex.type,
-          sets: ex.sets.map((s) => ({
-            reps: s.reps ?? null,
-            weight: s.weight ?? null,
-            duration: s.duration ?? null,
-            distance: s.distance ?? null,
-            notes: s.notes ?? null,
-          })),
-        })
-      }
+      const exercises = await resolveExercises(input.exercises)
 
       const workout = (await payload.create({
         collection: 'workouts',
@@ -341,6 +391,59 @@ export function buildAssistantTools(ctx: ToolContext) {
           sets: setsSummary(e.sets, e.exerciseType),
         })),
         highlights,
+      })
+    },
+  })
+
+  const update_workout = betaZodTool({
+    name: 'update_workout',
+    description:
+      'Исправить уже записанную тренировку: привязать упражнения к справочнику, поправить подходы, название, дату, заметки. workout_id — из get_recent_workouts (ищи по date) или из ответа log_workout. exercises, если передан, ЗАМЕНЯЕТ список упражнений целиком — передавай все упражнения тренировки, а не только изменённые. Используй это вместо повторной записи: дубль тренировки создавать нельзя.',
+    inputSchema: z.object({
+      workout_id: z.string().min(1),
+      name: z.string().min(1).optional(),
+      date: DateStr.optional(),
+      duration_min: z.number().int().positive().optional(),
+      notes: z.string().optional(),
+      exercises: WorkoutExercises.optional(),
+    }),
+    run: async (input) => {
+      let before: Workout
+      try {
+        before = (await payload.findByID({ collection: 'workouts', id: input.workout_id, depth: 0 })) as Workout
+      } catch {
+        return json({ ok: false, error: 'тренировка не найдена — найди её через get_recent_workouts с date' })
+      }
+      const exercises = input.exercises ? await resolveExercises(input.exercises) : undefined
+      const workout = (await payload.update({
+        collection: 'workouts',
+        id: before.id,
+        data: {
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.date ? { date: input.date } : {}),
+          ...(input.duration_min ? { duration: input.duration_min } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes } : {}),
+          ...(exercises ? { exercises } : {}),
+        },
+      })) as Workout
+      const list = workout.exercises || []
+      actions.push({
+        kind: 'update',
+        collection: 'workouts',
+        id: workout.id,
+        label: `ТРЕНИРОВКА · ${shortDay(dayOf(workout.date))} · ${workout.name} · исправлено`,
+        details: list.map((e) => `${e.name} — ${setsSummary(e.sets, e.exerciseType)}`),
+      })
+      return json({
+        ok: true,
+        id: workout.id,
+        date: dayOf(workout.date),
+        name: workout.name,
+        exercises: list.map((e) => ({
+          name: e.name,
+          linked: Boolean(e.exercise),
+          sets: setsSummary(e.sets, e.exerciseType),
+        })),
       })
     },
   })
@@ -1005,8 +1108,10 @@ export function buildAssistantTools(ctx: ToolContext) {
   return [
     // тело
     find_exercises,
+    list_exercises,
     get_recent_workouts,
     log_workout,
+    update_workout,
     log_skip,
     log_body,
     get_body_log,

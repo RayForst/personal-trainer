@@ -125,7 +125,7 @@ export default function MuscleGroupsPage({ embedded = false }: MuscleGroupsPageP
 
   const content = (
     <main className="center-content flex flex-col gap-6 p-6 min-w-0 w-full">
-      <div className="w-full max-w-[700px] mx-auto">
+      <div className="w-full max-w-[860px]">
         <div className="flex justify-between items-center gap-4 flex-wrap mb-6">
           <h1 className="m-0 t-page-title">Группы мышц</h1>
           <button

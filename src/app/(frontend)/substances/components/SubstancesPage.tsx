@@ -523,7 +523,7 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
 
   const content = (
     <main className="center-content flex-1 min-h-0 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
-      <div className="w-full max-w-[1500px] mx-auto">
+      <div className="w-full">
         <div className="flex justify-between items-center gap-4 flex-wrap mb-6">
           <h1 className="m-0 t-page-title">Вещества</h1>
           <button

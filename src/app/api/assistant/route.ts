@@ -10,9 +10,9 @@ export const maxDuration = 120
 
 const MAX_TEXT_LENGTH = 4000
 /** Больше — новая сессия (клиент сам сбрасывает, это страховка) */
-const MAX_HISTORY_MESSAGES = 60
+const MAX_HISTORY_MESSAGES = 120
 /** Тело запроса целиком (история с tool_result может быть объёмной, но не мегабайты) */
-const MAX_BODY_BYTES = 300_000
+const MAX_BODY_BYTES = 800_000
 /** Вызовов модели с одного IP в час — потолок расходов при утёкшей сессии */
 const ASSISTANT_PER_HOUR = envInt('ASSISTANT_RATE_PER_HOUR', 60)
 /** Общий потолок на весь сервер в час (IP за прокси можно подделать, бюджет — один) */
@@ -71,7 +71,8 @@ export async function POST(request: NextRequest) {
   const history = rawHistory.length > MAX_HISTORY_MESSAGES || !wellFormed ? [] : rawHistory
 
   try {
-    const result = await runAssistant({ history, text, now: parseNow(body.now) })
+    const recap = typeof body.recap === 'string' && history.length === 0 ? body.recap.slice(0, 6000) : undefined
+    const result = await runAssistant({ history, text, now: parseNow(body.now), recap })
     return NextResponse.json({
       text: result.text,
       actions: result.actions,

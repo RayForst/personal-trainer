@@ -16,6 +16,7 @@ import AddWorkoutModal from '../../components/AddWorkoutModal'
 import WorkoutStats from '../../components/WorkoutStats'
 import WorkoutList from '../../workout/[date]/components/WorkoutList'
 import { useIsDesktop } from '@/lib/use-is-desktop'
+import { Splitter, splitPaneStyle, useSplit } from '../../components/Splitter'
 import type { Workout } from '@/payload-types'
 
 type TabId =
@@ -26,6 +27,9 @@ type TabId =
   | 'history'
   | 'substances'
   | 'measurements'
+
+/** Доля ширины визуализации тела; остальное — вкладкам раздела */
+const BODY_SPLIT = { storageKey: 'terminal:body-split', defaultValue: 0.333, min: 0.2, max: 0.6 }
 
 const TABS: { id: TabId; label: string }[] = [
   // «Обзор»: компактная сетка за год → сводка и тренировки выбранного дня
@@ -44,6 +48,7 @@ export default function StatePage() {
   const router = useRouter()
   // 3D-модель на мобиле показываем только на вкладке «Обзор»
   const isDesktop = useIsDesktop()
+  const bodySplit = useSplit(BODY_SPLIT)
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab') as TabId | null
   const activeTab: TabId = tabParam && TABS.some((t) => t.id === tabParam) ? tabParam : 'state'
@@ -147,7 +152,9 @@ export default function StatePage() {
         <main className="flex flex-col min-w-0 w-full lg:h-full lg:p-4 lg:pb-0 lg:overflow-hidden">
           <div className="flex flex-col lg:flex-row lg:gap-4 min-w-0 lg:flex-1 lg:min-h-0">
             {(isDesktop || activeTab === 'state') && (
-              <aside className="order-2 lg:order-none lg:flex-[4] min-w-0 flex flex-col h-[60vh] lg:h-auto lg:min-h-0 max-lg:m-2 max-lg:mb-0">
+              <aside
+                style={isDesktop ? splitPaneStyle(bodySplit.value, 0) : undefined}
+                className="order-2 lg:order-none lg:flex-[4] min-w-0 flex flex-col h-[60vh] lg:h-auto lg:min-h-0 max-lg:m-2 max-lg:mb-0">
                 <div className="h-full rounded-xl overflow-hidden shadow-lg border border-gray-200/80 bg-[rgb(18,27,20)] flex flex-col">
                   <h3 className="m-0 py-3 px-4 text-sm font-semibold text-emerald-300/95 bg-[rgb(12,18,14)] border-b border-emerald-500/20 shrink-0">
                     Визуализация
@@ -158,11 +165,16 @@ export default function StatePage() {
                 </div>
               </aside>
             )}
+            {isDesktop && (
+              <Splitter split={bodySplit} orientation="cols" label="Граница между визуализацией и вкладками" />
+            )}
 
             {/* Правая ячейка: вкладки раздела и содержимое выбранной.
                 На мобиле она «растворяется» (contents), чтобы полоса вкладок
                 встала над 3D-моделью, а содержимое — под ней (order-*). */}
-            <div className="contents lg:flex lg:flex-[8] lg:flex-col lg:gap-3 lg:min-w-0 lg:min-h-0 lg:overflow-hidden">
+            <div
+              style={isDesktop ? splitPaneStyle(bodySplit.value, 1) : undefined}
+              className="contents lg:flex lg:flex-[8] lg:flex-col lg:gap-3 lg:min-w-0 lg:min-h-0 lg:overflow-hidden">
               <div className="order-1 lg:order-none shrink-0 flex gap-1 px-2 lg:px-0 pt-1.5 lg:pt-0 max-lg:bg-[var(--term-panel)] border-b border-gray-200 x-scroll-strip">
                 {TABS.map((tab) => (
                   <button

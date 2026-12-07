@@ -2749,6 +2749,7 @@ header.fixed {
 .op-dock { display: contents; }
 .op-dock__chat { flex: 8 1 0%; }
 .op-dock__face { flex: 4 1 0%; }
+/* Доли задаёт перетаскиваемая граница (inline style); эти — запасные */
 .op-dock__cell {
   min-width: 0;
   min-height: 0;
@@ -2897,6 +2898,64 @@ header.fixed {
   border-color: var(--term-green);
   box-shadow: 0 0 8px var(--term-glow);
 }
+
+/* ---- Граница между колонками (визуализация / вкладки, чат / лицо):
+   стоит в ряду с gap 1rem — отрицательные поля съедают часть зазора,
+   чтобы колонки не разъезжались шире обычного ---- */
+.col-splitter {
+  position: relative;
+  flex: 0 0 1rem;
+  margin: 0 -0.75rem;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.col-splitter::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+.col-splitter::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 3rem;
+  transform: translate(-50%, -50%);
+  border-radius: 3px;
+  background: var(--term-bg);
+  border: 1px solid var(--term-line-strong);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.col-splitter:hover::before,
+.col-splitter:focus-visible::before,
+.col-splitter.is-dragging::before {
+  background: var(--term-green);
+  box-shadow: 0 0 8px var(--term-glow);
+}
+.col-splitter:hover::after,
+.col-splitter:focus-visible::after,
+.col-splitter.is-dragging::after {
+  border-color: var(--term-green);
+  box-shadow: 0 0 8px var(--term-glow);
+}
+@media (max-width: 1023.98px) {
+  .col-splitter { display: none; }
+}
+
+/* Пока тянем границу: курсор на всём экране и без выделения текста */
+body.is-resizing-rows,
+body.is-resizing-rows * { cursor: row-resize !important; user-select: none !important; }
+body.is-resizing-cols,
+body.is-resizing-cols * { cursor: col-resize !important; user-select: none !important; }
 
 /* ============================================================
    Программы подготовки: плитка достижения цели

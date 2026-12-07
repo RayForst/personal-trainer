@@ -67,6 +67,15 @@ export interface SpeechInputOptions {
   onError?: (code: string) => void
 }
 
+/**
+ * Сколько тишины считать концом фразы, мс. Браузер сам режет фразу на первой же
+ * короткой паузе («задумался на секунду — и уже отправилось»), поэтому слушаем
+ * непрерывно и точку ставим сами.
+ */
+const END_PAUSE_MS = 2200
+/** Android Chrome в непрерывном режиме дублирует распознанное — там оставляем паузу браузера */
+const isAndroid = () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)
+
 export function useSpeechInput(options: SpeechInputOptions) {
   const [supported, setSupported] = useState(false)
   const [listening, setListening] = useState(false)
@@ -98,23 +107,50 @@ export function useSpeechInput(options: SpeechInputOptions) {
     const rec = new SR()
     rec.lang = optionsRef.current.lang
     rec.interimResults = true
-    rec.continuous = false
+    const continuous = !isAndroid()
+    rec.continuous = continuous
     rec.maxAlternatives = 1
     finalRef.current = ''
     let errored = false
+    let pauseTimer: ReturnType<typeof setTimeout> | null = null
+    const clearPause = () => {
+      if (pauseTimer) clearTimeout(pauseTimer)
+      pauseTimer = null
+    }
 
     rec.onresult = (e) => {
       let interim = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i]
-        const t = r[0]?.transcript ?? ''
-        if (r.isFinal) finalRef.current += t
-        else interim += t
+      if (continuous) {
+        // В непрерывном сеансе results хранит всё сказанное — собираем заново, без дублей
+        let final = ''
+        for (let i = 0; i < e.results.length; i++) {
+          const r = e.results[i]
+          const t = r[0]?.transcript ?? ''
+          if (r.isFinal) final += `${t} `
+          else interim += t
+        }
+        finalRef.current = final
+        // Каждое новое слово отодвигает конец фразы; недоговорённое не теряем
+        const pending = `${final} ${interim}`.trim()
+        clearPause()
+        pauseTimer = setTimeout(() => {
+          if (recRef.current !== rec) return
+          finalRef.current = pending
+          rec.stop()
+        }, END_PAUSE_MS)
+      } else {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i]
+          const t = r[0]?.transcript ?? ''
+          if (r.isFinal) finalRef.current += t
+          else interim += t
+        }
       }
       optionsRef.current.onInterim(`${finalRef.current} ${interim}`.trim())
     }
     // onend приходит и после ошибки, и после stop(): финал отправляем один раз отсюда
     rec.onend = () => {
+      clearPause()
       // Сеанс уже заменён другим (abort + start) — его конец не наш
       if (recRef.current !== rec) return
       recRef.current = null

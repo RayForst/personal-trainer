@@ -327,7 +327,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
 
   const content = (
     <main className="center-content flex-1 min-h-0 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full transition-[margin] duration-300 ease-in-out">
-        <div className="w-full max-w-[1500px] mx-auto">
+        <div className="w-full">
           {/* Заголовок */}
           <div className="flex justify-between items-center gap-4 flex-wrap mb-6">
             <h1 className="m-0 t-page-title">Упражнения</h1>
@@ -340,13 +340,13 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
           </div>
 
           {/* Фильтры */}
-          <div className="bg-white rounded-xl p-5 shadow-sm mb-6 flex flex-col gap-3">
+          <div className="bg-white rounded-xl p-5 shadow-sm mb-6 flex flex-col xl:flex-row xl:items-center gap-3">
             <input
               type="text"
               placeholder="Поиск по названию..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
+              className="w-full xl:w-auto xl:flex-1 min-w-0 py-3 px-3 border-2 border-gray-200 rounded-lg text-base transition-colors focus:outline-none focus:border-blue-600 focus:shadow-[0_0_0_3px_rgba(0,123,255,0.1)]"
             />
             <div className="flex gap-3 flex-wrap">
               <select
@@ -396,7 +396,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 : 'Нет упражнений. Добавьте первое упражнение!'}
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))] gap-4 items-start">
               {exercises.map((exercise) => (
                 <div
                   key={exercise.id}

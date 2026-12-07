@@ -22,6 +22,8 @@ export interface RunAssistantInput {
   /** Новая реплика оператора */
   text: string
   now: OperatorNow
+  /** Хвост прошлого разговора текстом — когда историю пришлось начать заново */
+  recap?: string
 }
 
 export interface RunAssistantResult {
@@ -72,6 +74,10 @@ async function runOnce(
       briefing = briefingBlock(await buildBriefing(payload, input.now.date, input.now.time))
     } catch (err) {
       console.error('Assistant briefing failed:', err)
+    }
+    if (input.recap) {
+      const recap = `[разговор идёт давно, техническая история начата заново. Последние реплики и записи — продолжай с этого места, как будто перерыва не было:\n${input.recap}]`
+      briefing = briefing ? `${briefing}\n${recap}` : recap
     }
   }
 
