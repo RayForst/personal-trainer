@@ -8,12 +8,11 @@ import { LogOut, Menu, X } from 'lucide-react'
 
 const MONTH_NAMES = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
 
-/* Разделы терминала персонажа: тело / цели / финансы / знания */
+/* Разделы терминала персонажа: тело / цели / знания */
 const NAV_ITEMS = [
   { path: '/state', label: 'Тело' },
   { path: '/goals', label: 'Цели' },
   { path: '/programs', label: 'Программы' },
-  { path: '/debts', label: 'Финансы' },
   { path: '/knowledges', label: 'Знания' },
 ]
 
@@ -22,14 +21,6 @@ interface HeaderStats {
   daysSinceLastWorkout: number | null
   currentWeight: number | null
   currentBodyFat: number | null
-  monthlyDebt: number
-  monthlyDebtBreakdown?: Array<{ who: string; monthlyAmount: number }>
-  plannedPaymentsBreakdown?: Array<{ name: string; amount: number }>
-  totalDebt: number
-  plannedPaymentsNextMonth: number
-  potentialDebtTotal: number
-  desiredExpensesTotal: number
-  monthlyIncome: number
 }
 
 export default function Header() {
@@ -116,14 +107,9 @@ export default function Header() {
     pathname === path || (path !== '/' && pathname.startsWith(`${path}/`))
   const activeNav = NAV_ITEMS.find((item) => isActive(item.path))
 
-  const fmt = (n: number, max = 0) =>
-    (n ?? 0).toLocaleString('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: max })
-
   // Блоки статистики — переиспользуются в десктопной шапке и в мобильном меню.
-  // compact=true: версия для мобильного меню (без hover-тултипа).
-  const renderStatBlocks = (compact: boolean) => {
+  const renderStatBlocks = () => {
     if (!stats) return null
-    const monthlyExpense = (stats.monthlyDebt ?? 0) + (stats.plannedPaymentsNextMonth ?? 0)
     return (
       <>
         <div className="flex flex-col items-center gap-0.5">
@@ -149,58 +135,6 @@ export default function Header() {
             {' кг'}
             {stats.currentBodyFat != null ? ` (${stats.currentBodyFat}%)` : ''}
           </span>
-        </div>
-        {compact ? (
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[11px] text-gray-500 font-medium">Месячный расход:</span>
-            <span className="text-[15px] font-bold text-red-600">− {fmt(monthlyExpense)} €</span>
-          </div>
-        ) : (
-          <div className="relative flex flex-col items-center gap-0.5 group">
-            <span className="text-[11px] text-gray-500 font-medium">Месячный расход:</span>
-            <span className="text-[15px] font-bold text-red-600 cursor-help">− {fmt(monthlyExpense)} €</span>
-            <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 pt-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-opacity duration-150 z-[1100]">
-              <div className="bg-gray-800 text-white text-xs rounded-lg px-3 py-2 shadow-lg min-w-[300px] w-max max-h-[240px] overflow-y-auto">
-                <div className="font-medium text-gray-200 mb-1 whitespace-nowrap">Долги (ежемес. платежи):</div>
-                {(stats.monthlyDebtBreakdown?.length ?? 0) > 0 ? (
-                  stats.monthlyDebtBreakdown!.map((d, i) => (
-                    <div key={i} className="text-gray-300 pl-2 whitespace-nowrap">
-                      {d.who}: −{d.monthlyAmount.toLocaleString('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-gray-500 pl-2">—</div>
-                )}
-                <div className="font-medium text-gray-200 mt-2 mb-1 whitespace-nowrap">Планируемые платежи:</div>
-                {(stats.plannedPaymentsBreakdown?.length ?? 0) > 0 ? (
-                  stats.plannedPaymentsBreakdown!.map((p, i) => (
-                    <div key={i} className="text-gray-300 pl-2 whitespace-nowrap">
-                      {p.name}: −{p.amount.toLocaleString('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-gray-500 pl-2">—</div>
-                )}
-                <div className="border-t border-gray-600 mt-2 pt-2 font-medium whitespace-nowrap">Итого: −{fmt(monthlyExpense)} €</div>
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[11px] text-gray-500 font-medium">Месячный доход:</span>
-          <span className="text-[15px] font-bold text-green-600">+ {fmt(stats.monthlyIncome)} €</span>
-        </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[11px] text-gray-500 font-medium">Общий долг:</span>
-          <span className="text-[15px] font-bold text-red-600">{fmt(stats.totalDebt)} €</span>
-        </div>
-        <div className={`${compact ? 'flex' : 'hidden 2xl:flex'} flex-col items-center gap-0.5`}>
-          <span className="text-[11px] text-gray-500 font-medium">Потенц. долг:</span>
-          <span className="text-[15px] font-bold text-gray-600">−{fmt(stats.potentialDebtTotal)} €</span>
-        </div>
-        <div className={`${compact ? 'flex' : 'hidden 2xl:flex'} flex-col items-center gap-0.5`}>
-          <span className="text-[11px] text-gray-500 font-medium">Желаемые расх.:</span>
-          <span className="text-[15px] font-bold text-gray-600">−{fmt(stats.desiredExpensesTotal)} €</span>
         </div>
       </>
     )
@@ -266,7 +200,7 @@ export default function Header() {
           </div>
           {stats && (
             <div className="hidden lg:flex items-center gap-5 flex-wrap max-h-[var(--header-height)] overflow-hidden">
-              {renderStatBlocks(false)}
+              {renderStatBlocks()}
             </div>
           )}
         </div>
@@ -314,7 +248,7 @@ export default function Header() {
                 <div className="mb-3 text-[11px] tracking-[0.25em] text-gray-500">
                   {'// СВОДКА ОПЕРАТОРА'}
                 </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-4">{renderStatBlocks(true)}</div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-4">{renderStatBlocks()}</div>
               </div>
             )}
           </div>

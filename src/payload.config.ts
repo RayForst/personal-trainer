@@ -19,11 +19,6 @@ import { BodyState } from './collections/BodyState'
 import { BodyFat } from './collections/BodyFat'
 import { BodyMeasurements } from './collections/BodyMeasurements'
 import { BodyPhotos } from './collections/BodyPhotos'
-import { Debts } from './collections/Debts'
-import { PotentialDebts } from './collections/PotentialDebts'
-import { PlannedPayments } from './collections/PlannedPayments'
-import { DesiredExpenses } from './collections/DesiredExpenses'
-import { Incomes } from './collections/Incomes'
 import { Courses } from './collections/Courses'
 import { Programs } from './collections/Programs'
 import { Substances } from './collections/Substances'
@@ -40,7 +35,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Workouts, WorkoutTemplates, Goals, GoalActivityRecords, Exercises, MuscleGroups, BodyState, BodyFat, BodyMeasurements, BodyPhotos, Debts, PotentialDebts, PlannedPayments, DesiredExpenses, Incomes, Courses, Programs, Substances, SubstanceIntakes, AssistantNotes],
+  collections: [Users, Media, Workouts, WorkoutTemplates, Goals, GoalActivityRecords, Exercises, MuscleGroups, BodyState, BodyFat, BodyMeasurements, BodyPhotos, Courses, Programs, Substances, SubstanceIntakes, AssistantNotes],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

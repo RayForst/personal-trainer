@@ -137,11 +137,6 @@ const BORED_AFTER_MS = 3 * 60_000
 /** Записи, которые можно отменить из чата: у них есть DELETE /api/<collection>/<id> */
 const UNDOABLE = new Set([
   'workouts',
-  'debts',
-  'potential-debts',
-  'planned-payments',
-  'incomes',
-  'desired-expenses',
   'goal-activity-records',
   'courses',
   'goals',
@@ -155,7 +150,6 @@ const QUICK: Array<{ label: string; text: string; send?: boolean }> = [
   { label: 'вес', text: 'вес ' },
   { label: 'что не выпил?', text: 'что я сегодня ещё не выпил?', send: true },
   { label: 'как неделя?', text: 'как у меня прошла неделя по тренировкам?', send: true },
-  { label: 'что по долгам?', text: 'что у меня по долгам?', send: true },
 ]
 const MOOD_EMOJI = ['🤩', '😄', '🤔', '😔', '😊']
 /** Реплика → эмодзи-эмоция (аватарка сообщения) и текст без неё */
@@ -169,7 +163,6 @@ function splitMood(text: string): { mood: string; body: string } {
 const HINTS = [
   'жим лёжа 4 по 8 на 80, тяга верхнего блока 3 по 10 на 60',
   'вес 84.2, талия 86',
-  'должен Ивану 200 евро, вернуть до конца ноября',
   'сегодня 3 сигареты',
   'вчера пропустил, болел',
   'выпил витамин Д и магний',

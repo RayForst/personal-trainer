@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Личный терминал',
     short_name: 'Терминал',
-    description: 'Личный терминал оператора: тело, финансы, цели, знания',
+    description: 'Личный терминал оператора: тело, цели, знания',
     lang: 'ru',
     start_url: '/',
     scope: '/',

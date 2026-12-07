@@ -7,7 +7,7 @@ import OperatorConsole from './components/Assistant/OperatorConsole'
 import AppShell from './components/AppShell'
 
 export const metadata: Metadata = {
-  description: 'Личный терминал оператора: тело, финансы, цели, знания',
+  description: 'Личный терминал оператора: тело, цели, знания',
   title: 'Личный терминал',
   // Имя установленного приложения (Safari «Добавить в Dock», Chrome/Edge)
   applicationName: 'Личный терминал',

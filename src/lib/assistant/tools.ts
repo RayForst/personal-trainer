@@ -4,15 +4,10 @@ import type { Payload } from 'payload'
 import type {
   BodyMeasurement,
   Course,
-  Debt,
-  DesiredExpense,
   Exercise,
   Goal,
   GoalActivityRecord,
-  Income,
   MuscleGroup,
-  PlannedPayment,
-  PotentialDebt,
   Substance,
   Workout,
 } from '@/payload-types'
@@ -70,9 +65,6 @@ const DateStr = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'дата в формате YYYY-MM-DD')
   .describe('дата YYYY-MM-DD')
 
-const Priority = z
-  .enum(['low', 'normal', 'high'])
-  .describe('приоритет: low = неприоритетный, normal = обычный, high = важный')
 
 const EXERCISE_TYPE = z
   .enum(['strength', 'cardio', 'technique', 'lfk'])
@@ -775,217 +767,6 @@ export function buildAssistantTools(ctx: ToolContext) {
     },
   })
 
-  /* =============================== ФИНАНСЫ =============================== */
-
-  const get_finances = betaZodTool({
-    name: 'get_finances',
-    description:
-      'Снимок финансов: открытые долги, потенциальные долги, планируемые ежемесячные платежи, доходы, желаемые расходы — с id. Вызывай перед закрытием/изменением записи и для вопросов «сколько я должен», «какие платежи».',
-    inputSchema: z.object({}),
-    run: async () => {
-      const [debts, potential, planned, incomes, desired] = await Promise.all([
-        payload.find({ collection: 'debts', where: { closed: { not_equals: true } }, limit: 200, depth: 0, sort: '-createdAt' }),
-        payload.find({ collection: 'potential-debts', limit: 200, depth: 0, sort: '-createdAt' }),
-        payload.find({ collection: 'planned-payments', limit: 200, depth: 0, sort: 'name' }),
-        payload.find({ collection: 'incomes', limit: 200, depth: 0, sort: 'source' }),
-        payload.find({ collection: 'desired-expenses', limit: 200, depth: 0, sort: '-createdAt' }),
-      ])
-      return json({
-        currency: 'EUR',
-        debts: (debts.docs as Debt[]).map((d) => ({
-          id: d.id,
-          who: d.who,
-          amount: d.amount,
-          priority: d.priority,
-          return_date: dayOf(d.returnDate),
-          monthly_amount: d.isMonthlyPayment ? (d.monthlyAmount ?? null) : null,
-        })),
-        potential_debts: (potential.docs as PotentialDebt[]).map((d) => ({
-          id: d.id,
-          who: d.who,
-          amount: d.amount,
-          priority: d.priority,
-          return_date: dayOf(d.returnDate),
-          monthly_amount: d.isMonthlyPayment ? (d.monthlyAmount ?? null) : null,
-        })),
-        planned_payments: (planned.docs as PlannedPayment[]).map((p) => ({ id: p.id, name: p.name, amount: p.amount, priority: p.priority })),
-        incomes: (incomes.docs as Income[]).map((i) => ({ id: i.id, source: i.source, amount: i.amount, receipt_date: dayOf(i.receiptDate) })),
-        desired_expenses: (desired.docs as DesiredExpense[]).map((e) => ({
-          id: e.id,
-          name: e.name,
-          amount: e.amount,
-          priority: e.priority,
-          target_date: dayOf(e.targetDate),
-        })),
-      })
-    },
-  })
-
-  const DebtInput = z.object({
-    amount: z.number().positive().describe('сумма в евро'),
-    who: z.string().min(1).describe('кто кому: «Я Ивану» (я должен), «Иван мне» (мне должны)'),
-    priority: Priority.default('normal'),
-    return_date: DateStr.optional().describe('когда вернуть'),
-    monthly_amount: z.number().positive().optional().describe('если платится помесячно — размер ежемесячного платежа'),
-  })
-
-  const add_debt = betaZodTool({
-    name: 'add_debt',
-    description: 'Добавить долг (реальный, уже существующий). Для «может быть придётся заплатить» используй add_potential_debt.',
-    inputSchema: DebtInput,
-    run: async (input) => {
-      const rec = (await payload.create({
-        collection: 'debts',
-        data: {
-          amount: round(input.amount, 2),
-          who: input.who,
-          priority: input.priority,
-          returnDate: input.return_date,
-          isMonthlyPayment: input.monthly_amount != null,
-          monthlyAmount: input.monthly_amount != null ? round(input.monthly_amount, 2) : undefined,
-        },
-      })) as Debt
-      actions.push({
-        kind: 'create',
-        collection: 'debts',
-        id: rec.id,
-        label: `ДОЛГ · ${input.who} · ${round(input.amount, 2)} €`,
-        details: [
-          ...(input.monthly_amount != null ? [`${round(input.monthly_amount, 2)} €/мес`] : []),
-          ...(input.return_date ? [`до ${shortDay(input.return_date)}`] : []),
-        ],
-      })
-      return json({ ok: true, id: rec.id })
-    },
-  })
-
-  const add_potential_debt = betaZodTool({
-    name: 'add_potential_debt',
-    description: 'Добавить потенциальный долг — возможное будущее обязательство, которое ещё не наступило.',
-    inputSchema: DebtInput,
-    run: async (input) => {
-      const rec = (await payload.create({
-        collection: 'potential-debts',
-        data: {
-          amount: round(input.amount, 2),
-          who: input.who,
-          priority: input.priority,
-          returnDate: input.return_date,
-          isMonthlyPayment: input.monthly_amount != null,
-          monthlyAmount: input.monthly_amount != null ? round(input.monthly_amount, 2) : undefined,
-        },
-      })) as PotentialDebt
-      actions.push({
-        kind: 'create',
-        collection: 'potential-debts',
-        id: rec.id,
-        label: `ПОТЕНЦ. ДОЛГ · ${input.who} · ${round(input.amount, 2)} €`,
-      })
-      return json({ ok: true, id: rec.id })
-    },
-  })
-
-  const close_debt = betaZodTool({
-    name: 'close_debt',
-    description: 'Закрыть долг (вернул / вернули). id бери из get_finances.',
-    inputSchema: z.object({ id: z.string().min(1) }),
-    run: async ({ id }) => {
-      let before: Debt
-      try {
-        before = (await payload.findByID({ collection: 'debts', id, depth: 0 })) as Debt
-      } catch {
-        return json({ ok: false, error: 'долг не найден' })
-      }
-      await payload.update({ collection: 'debts', id, data: { closed: true, closedAt: ctx.today } })
-      actions.push({
-        kind: 'update',
-        collection: 'debts',
-        id,
-        label: `ДОЛГ ЗАКРЫТ · ${before.who} · ${before.amount} €`,
-      })
-      return json({ ok: true, id, who: before.who, amount: before.amount })
-    },
-  })
-
-  const add_planned_payment = betaZodTool({
-    name: 'add_planned_payment',
-    description: 'Добавить регулярный ежемесячный платёж: подписка, аренда, зал, связь.',
-    inputSchema: z.object({
-      name: z.string().min(1),
-      amount: z.number().positive().describe('€ в месяц'),
-      priority: Priority.default('normal'),
-      notes: z.string().optional().describe('дата списания, ссылка на отмену и т.п.'),
-    }),
-    run: async (input) => {
-      const rec = (await payload.create({
-        collection: 'planned-payments',
-        data: { name: input.name, amount: round(input.amount, 2), priority: input.priority, notes: input.notes },
-      })) as PlannedPayment
-      actions.push({
-        kind: 'create',
-        collection: 'planned-payments',
-        id: rec.id,
-        label: `ПЛАТЁЖ · ${input.name} · ${round(input.amount, 2)} €/мес`,
-      })
-      return json({ ok: true, id: rec.id })
-    },
-  })
-
-  const add_income = betaZodTool({
-    name: 'add_income',
-    description: 'Добавить источник ежемесячного дохода: зарплата, фриланс, аренда.',
-    inputSchema: z.object({
-      amount: z.number().positive().describe('€ в месяц'),
-      source: z.string().min(1),
-      receipt_date: DateStr.optional().describe('день, когда приходит (любая дата с нужным числом месяца)'),
-    }),
-    run: async (input) => {
-      const rec = (await payload.create({
-        collection: 'incomes',
-        data: { amount: round(input.amount, 2), source: input.source, receiptDate: input.receipt_date },
-      })) as Income
-      actions.push({
-        kind: 'create',
-        collection: 'incomes',
-        id: rec.id,
-        label: `ДОХОД · ${input.source} · +${round(input.amount, 2)} €/мес`,
-      })
-      return json({ ok: true, id: rec.id })
-    },
-  })
-
-  const add_desired_expense = betaZodTool({
-    name: 'add_desired_expense',
-    description: 'Добавить желаемую покупку/расход: «хочу новый телефон за 900 к лету».',
-    inputSchema: z.object({
-      name: z.string().min(1),
-      amount: z.number().positive().describe('€'),
-      priority: Priority.default('normal'),
-      target_date: DateStr.optional(),
-      notes: z.string().optional(),
-    }),
-    run: async (input) => {
-      const rec = (await payload.create({
-        collection: 'desired-expenses',
-        data: {
-          name: input.name,
-          amount: round(input.amount, 2),
-          priority: input.priority,
-          targetDate: input.target_date,
-          notes: input.notes,
-        },
-      })) as DesiredExpense
-      actions.push({
-        kind: 'create',
-        collection: 'desired-expenses',
-        id: rec.id,
-        label: `ХОЧУ · ${input.name} · ${round(input.amount, 2)} €`,
-        details: input.target_date ? [`к ${shortDay(input.target_date)}`] : undefined,
-      })
-      return json({ ok: true, id: rec.id })
-    },
-  })
-
   /* ================================ ЦЕЛИ ================================ */
 
   const get_goals = betaZodTool({
@@ -1106,7 +887,7 @@ export function buildAssistantTools(ctx: ToolContext) {
   const remember = betaZodTool({
     name: 'remember',
     description:
-      'Оставить себе заметку на будущие разговоры: обещание или план босса («в четверг пойду на ноги»), важное обстоятельство («болит левое колено», «в отпуске до двадцатого»), личное, что он рассказал. Одна мысль — одна заметка, коротко, с датой словами, если она важна. Не записывай сюда то, что уже лежит в терминале (тренировки, долги, замеры), и мелочи на один раз.',
+      'Оставить себе заметку на будущие разговоры: обещание или план босса («в четверг пойду на ноги»), важное обстоятельство («болит левое колено», «в отпуске до двадцатого»), личное, что он рассказал. Одна мысль — одна заметка, коротко, с датой словами, если она важна. Не записывай сюда то, что уже лежит в терминале (тренировки, цели, замеры), и мелочи на один раз.',
     inputSchema: z.object({
       text: z.string().min(3).max(300),
     }),
@@ -1235,14 +1016,6 @@ export function buildAssistantTools(ctx: ToolContext) {
     get_substances,
     log_intake,
     add_substance,
-    // финансы
-    get_finances,
-    add_debt,
-    add_potential_debt,
-    close_debt,
-    add_planned_payment,
-    add_income,
-    add_desired_expense,
     // цели
     get_goals,
     create_goal,
