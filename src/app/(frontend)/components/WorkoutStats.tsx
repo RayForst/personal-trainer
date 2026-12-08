@@ -30,7 +30,11 @@ type GoalWithActivity = Goal & {
   activityRecordId?: string | null
 }
 
-export default function WorkoutStats({ workouts, selectedDate, compact = false }: WorkoutStatsProps) {
+export default function WorkoutStats({
+  workouts,
+  selectedDate,
+  compact = false,
+}: WorkoutStatsProps) {
   const [goals, setGoals] = useState<GoalWithActivity[]>([])
   const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null)
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false)
@@ -170,14 +174,55 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
 
   const stats = calculateStats(workouts)
 
-  // compact: полоса во всю ширину — плитки делят ряд поровну и переносятся на узких экранах
-  const cardSize = compact ? 'flex-1 basis-[84px] min-w-[84px] min-h-[64px]' : 'w-40 h-40'
-  const cardPadding = compact ? 'py-2 px-1.5' : 'p-4'
-  const valueSize = compact ? 'text-base' : 'text-2xl'
-  const labelSize = compact ? 'text-[10px] leading-tight' : 'text-sm'
+  // compact: квадратные плитки фиксированного размера. Число всегда на одной высоте
+  // (центр плитки), однострочная подпись прижата к низу — ряд не «прыгает».
+  const cardSize = compact ? 'w-24 h-24 shrink-0' : 'w-40 h-40'
+  const cardPadding = compact ? 'px-1 pt-1 pb-2' : 'p-4'
+  const valueSize = compact ? 'text-lg leading-none' : 'text-2xl'
+  const unitSize = compact ? 'text-[11px]' : 'text-sm'
+  const labelSize = compact ? 'text-[11px] leading-none tracking-wide' : 'text-sm'
 
-  const statCard = `${cardSize} flex flex-col justify-center rounded-lg ${cardPadding} text-center border border-gray-200 bg-gray-50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`
-  const statCardPrimary = `${cardSize} flex flex-col justify-center rounded-lg ${cardPadding} text-center border-none bg-gradient-to-br from-[#46f08a] to-[#1e5c38] text-[#05100a] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`
+  const cardBase = `${cardSize} flex flex-col items-center rounded-lg ${cardPadding} text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`
+  const statCard = `${cardBase} border border-gray-200 bg-gray-50`
+  // градиент без тёмного низа: тёмная подпись на нём должна читаться
+  const statCardPrimary = `${cardBase} border-none bg-gradient-to-br from-[#6af7a3] to-[#2fbf6c] text-[#05100a]`
+
+  const Tile = ({
+    value,
+    unit,
+    label,
+    primary = false,
+  }: {
+    value: React.ReactNode
+    unit?: string
+    label: string
+    primary?: boolean
+  }) => (
+    <div className={primary ? statCardPrimary : statCard}>
+      <div className="flex-1 flex items-center justify-center whitespace-nowrap">
+        <span className={`${valueSize} font-bold`}>{value}</span>
+        {unit && (
+          <span className={`${unitSize} ml-0.5 ${primary ? 'opacity-75' : 'text-gray-500'}`}>
+            {unit}
+          </span>
+        )}
+      </div>
+      <div
+        className={`${labelSize} truncate max-w-full ${primary ? 'font-medium' : 'text-gray-600'}`}
+      >
+        {label}
+      </div>
+    </div>
+  )
+
+  // состав дня: всего + разбивка по типам (нулевые типы не показываем)
+  const composition = [
+    { label: 'упражнений', value: stats.exerciseCount, lead: true },
+    { label: 'силовых', value: stats.strengthExercises },
+    { label: 'кардио', value: stats.cardioExercises },
+    { label: 'техника', value: stats.techniqueExercises },
+    { label: 'лфк', value: stats.lfkExercises },
+  ].filter((row) => row.lead || row.value > 0)
 
   if (!selectedDate) return null
 
@@ -190,125 +235,100 @@ export default function WorkoutStats({ workouts, selectedDate, compact = false }
           <span className="text-sm text-gray-500 font-normal">({formatDate(selectedDate)})</span>
         </h2>
       )}
-      <div className={`flex flex-wrap ${compact ? 'gap-1.5' : 'gap-2'}`}>
-        <div className={statCardPrimary}>
-          <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.totalTonnage.toLocaleString()}</div>
-          <div className={`${labelSize} opacity-80`}>кг общий тоннаж</div>
+      {/* плитки объёма, справа от них — состав текстовой колонкой, дальше цели */}
+      <div className={`flex flex-wrap items-stretch ${compact ? 'gap-1.5' : 'gap-2'}`}>
+        {/* объём */}
+        <div className={`flex flex-wrap ${compact ? 'gap-1.5' : 'gap-2'}`}>
+          <Tile
+            primary
+            value={stats.totalTonnage.toLocaleString('ru-RU')}
+            unit="кг"
+            label="тоннаж"
+          />
+          <Tile value={stats.totalSets} label="подходов" />
+          <Tile value={stats.totalReps} label="повторений" />
+          {stats.maxWeight > 0 && <Tile value={stats.maxWeight} unit="кг" label="макс. вес" />}
+          {stats.maxReps > 0 && <Tile value={stats.maxReps} label="макс. повт." />}
+          {stats.totalDuration > 0 && (
+            <Tile value={formatDuration(stats.totalDuration)} label="время" />
+          )}
         </div>
 
-        <div className={statCard}>
-          <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.totalSets}</div>
-          <div className={`${labelSize} text-gray-600 opacity-80`}>подходов</div>
-        </div>
-
-        <div className={statCard}>
-          <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.totalReps}</div>
-          <div className={`${labelSize} text-gray-600 opacity-80`}>повторений</div>
-        </div>
-
-        <div className={statCard}>
-          <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.exerciseCount}</div>
-          <div className={`${labelSize} text-gray-600 opacity-80`}>упражнений</div>
-        </div>
-
-        {stats.maxWeight > 0 && (
-          <div className={statCard}>
-            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.maxWeight}</div>
-            <div className={`${labelSize} text-gray-600 opacity-80`}>кг макс. вес</div>
-          </div>
-        )}
-
-        {stats.maxReps > 0 && (
-          <div className={statCard}>
-            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.maxReps}</div>
-            <div className={`${labelSize} text-gray-600 opacity-80`}>макс. повторов</div>
-          </div>
-        )}
-
-        {stats.totalDuration > 0 && (
-          <div className={statCard}>
-            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{formatDuration(stats.totalDuration)}</div>
-            <div className={`${labelSize} text-gray-600 opacity-80`}>кардио</div>
-          </div>
-        )}
-
-        <div className={statCard}>
-          <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.strengthExercises}</div>
-          <div className={`${labelSize} text-gray-600 opacity-80`}>силовых</div>
-        </div>
-
-        <div className={statCard}>
-          <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.cardioExercises}</div>
-          <div className={`${labelSize} text-gray-600 opacity-80`}>кардио</div>
-        </div>
-
-        {stats.techniqueExercises > 0 && (
-          <div className={statCard}>
-            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.techniqueExercises}</div>
-            <div className={`${labelSize} text-gray-600 opacity-80`}>техника</div>
-          </div>
-        )}
-
-        {stats.lfkExercises > 0 && (
-          <div className={statCard}>
-            <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>{stats.lfkExercises}</div>
-            <div className={`${labelSize} text-gray-600 opacity-80`}>лфк</div>
-          </div>
-        )}
-
-        {/* Отображение целей */}
-        {goals.map((goal) => {
-          // Получаем URL изображения
-          const imageUrl =
-            goal.image &&
-            typeof goal.image === 'object' &&
-            goal.image !== null &&
-            'url' in goal.image
-              ? goal.image.url
-              : null
-
-          const cardStyle: React.CSSProperties = imageUrl
-            ? {
-                backgroundImage: `url(${imageUrl})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                backgroundRepeat: 'no-repeat',
-                color: 'white',
-                position: 'relative',
-                border: 'none',
-              }
-            : {}
-
-          return (
-            <div
-              key={goal.id}
-              className={`${statCard} cursor-pointer relative`}
-              style={cardStyle}
-              onClick={() => {
-                setSelectedGoal(goal)
-                setIsGoalModalOpen(true)
-              }}
-            >
-              {imageUrl && (
-                <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/30 to-purple-600/25 rounded-lg z-0" />
-              )}
-              <div className="relative z-10">
-                <div className={`${valueSize} font-bold ${compact ? 'mb-0.5' : 'mb-2'}`}>
-                  {goal.activityValue !== null && goal.activityValue !== undefined
-                    ? goal.activityValue.toLocaleString()
-                    : '—'}
-                  {goal.unit && goal.unit.toLowerCase().trim() !== 'секунд' && ` ${goal.unit}`}
-                </div>
-                <div className={`${labelSize} opacity-80`}>{goal.name}</div>
-              </div>
-              {goal.endDate && (
-                <div className={`font-bold opacity-80 ${compact ? 'text-xs mt-1' : 'text-base mt-4'}`}>
-                  {new Date(goal.endDate).toLocaleDateString('ru-RU')}
-                </div>
-              )}
+        {/* состав */}
+        <dl
+          className={`m-0 flex flex-col justify-center ${compact ? 'ml-2 gap-0.5 text-xs' : 'ml-4 gap-1 text-sm'}`}
+        >
+          {composition.map(({ label, value, lead }) => (
+            <div key={label} className="flex items-baseline gap-2 whitespace-nowrap">
+              <dt className="order-2 m-0 text-gray-500">{label}</dt>
+              <dd
+                className={`order-1 m-0 min-w-[2ch] text-right font-bold ${lead ? 'text-gray-800' : 'text-gray-600'}`}
+              >
+                {value}
+              </dd>
             </div>
-          )
-        })}
+          ))}
+        </dl>
+
+        {goals.length > 0 && (
+          <div className={`flex flex-wrap ${compact ? 'gap-1.5' : 'gap-2'}`}>
+            {/* Отображение целей */}
+            {goals.map((goal) => {
+              // Получаем URL изображения
+              const imageUrl =
+                goal.image &&
+                typeof goal.image === 'object' &&
+                goal.image !== null &&
+                'url' in goal.image
+                  ? goal.image.url
+                  : null
+
+              const cardStyle: React.CSSProperties = imageUrl
+                ? {
+                    backgroundImage: `url(${imageUrl})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'no-repeat',
+                    color: 'white',
+                    position: 'relative',
+                    border: 'none',
+                  }
+                : {}
+
+              return (
+                <div
+                  key={goal.id}
+                  className={`${statCard} justify-center cursor-pointer relative`}
+                  style={cardStyle}
+                  onClick={() => {
+                    setSelectedGoal(goal)
+                    setIsGoalModalOpen(true)
+                  }}
+                >
+                  {imageUrl && (
+                    <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/30 to-purple-600/25 rounded-lg z-0" />
+                  )}
+                  <div className="relative z-10">
+                    <div className={`${valueSize} font-bold${compact ? '' : ' mb-2'}`}>
+                      {goal.activityValue !== null && goal.activityValue !== undefined
+                        ? goal.activityValue.toLocaleString()
+                        : '—'}
+                      {goal.unit && goal.unit.toLowerCase().trim() !== 'секунд' && ` ${goal.unit}`}
+                    </div>
+                    <div className={`${labelSize} opacity-80 line-clamp-2`}>{goal.name}</div>
+                  </div>
+                  {goal.endDate && (
+                    <div
+                      className={`font-bold opacity-80 ${compact ? 'text-xs mt-1' : 'text-base mt-4'}`}
+                    >
+                      {new Date(goal.endDate).toLocaleDateString('ru-RU')}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       <GoalDayModal
