@@ -196,15 +196,14 @@ export default function StatePage() {
                     {/* Клик по ячейке выбирает день для всего экрана, включая 3D-модель */}
                     <MiniHeatmap
                       className="shrink-0"
+                      fill
                       title="// Обзор"
                       workouts={historyWorkouts}
                       selectedDate={date}
                       onSelectDate={setDate}
                     />
 
-                    {/* lg:grow — панель дня дотягивается до низа колонки, без дыры под ней;
-                        сетка обзора всегда остаётся квадратиками */}
-                    <section className="shrink-0 lg:grow min-w-0 bg-white rounded-xl shadow-sm p-3 sm:px-4">
+                    <section className="shrink-0 min-w-0 bg-white rounded-xl shadow-sm p-3 sm:px-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <h2 className="t-subtle-title m-0">
                           {`// Тренировки · ${formatDay(date)}`}

@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import type { Workout } from '@/payload-types'
 import { getIntensityColor, getSkipBackgroundColor } from '../../components/WorkoutGrid'
 
@@ -10,6 +10,9 @@ import { getIntensityColor, getSkipBackgroundColor } from '../../components/Work
  * (см. .mini-heatmap-grid в styles.css). Одна разметка — без расхождений гидрации.
  */
 const WEEKS = 52
+/** Режим fill: меньше стольких недель не показываем, даже если места по высоте больше */
+const MIN_FILL_WEEKS = 20
+const GAP = 2
 
 interface MiniHeatmapProps {
   /** История тренировок (грузит родитель — ей же питается панель дня) */
@@ -23,6 +26,12 @@ interface MiniHeatmapProps {
   /** Подпись над сеткой */
   title?: string
   className?: string
+  /**
+   * Десктоп: занять свободную высоту колонки. Ячейки остаются квадратными и растут,
+   * а не поместившиеся по ширине старые недели слева не показываются
+   * (полный год со скроллом — на вкладке «История»).
+   */
+  fill?: boolean
 }
 
 /**
@@ -36,7 +45,54 @@ export default function MiniHeatmap({
   onOpen,
   title = '// ИСТОРИЯ ТРЕНИРОВОК',
   className = '',
+  fill = false,
 }: MiniHeatmapProps) {
+  // Режим fill: сколько недель помещается квадратами при текущей высоте тела сетки
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState<{ weeks: number; gridHeight: number; minHeight: number } | null>(
+    null,
+  )
+  useEffect(() => {
+    const el = bodyRef.current
+    if (!fill || !el) return
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    const measure = () => {
+      if (!desktop.matches) return setFit(null)
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (w === 0) return
+      // Высота года целиком квадратами — ниже неё тело не сжимается
+      const natural = (w - (WEEKS - 1) * GAP) / WEEKS
+      const minHeight = Math.ceil(natural * 7 + 6 * GAP)
+      const cell = Math.max(natural, (h - 6 * GAP) / 7)
+      const weeks =
+        h <= minHeight + 1
+          ? WEEKS
+          : Math.max(MIN_FILL_WEEKS, Math.min(WEEKS, Math.floor((w + GAP) / (cell + GAP) + 0.02)))
+      // Колонки делят ширину поровну — высоту берём от их ширины, чтобы вышли квадраты
+      const colWidth = (w - (weeks - 1) * GAP) / weeks
+      const gridHeight = Math.round(Math.min(Math.max(h, minHeight), colWidth * 7 + 6 * GAP))
+      setFit((prev) =>
+        prev &&
+        prev.weeks === weeks &&
+        prev.gridHeight === gridHeight &&
+        prev.minHeight === minHeight
+          ? prev
+          : { weeks, gridHeight, minHeight },
+      )
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    desktop.addEventListener('change', measure)
+    return () => {
+      ro.disconnect()
+      desktop.removeEventListener('change', measure)
+    }
+  }, [fill])
+  const hiddenWeeks = fit ? WEEKS - fit.weeks : 0
+  const columns = fit ? { gridTemplateColumns: `repeat(${fit.weeks}, minmax(0, 1fr))` } : undefined
+
   // Карта тренировок по датам (пропуски раскрываем на весь диапазон)
   const byDate = new Map<string, Workout[]>()
   workouts.forEach((w) => {
@@ -90,7 +146,9 @@ export default function MiniHeatmap({
   })
 
   return (
-    <div className={`bg-white rounded-xl p-3 shadow-sm ${className}`}>
+    <div
+      className={`bg-white rounded-xl p-3 shadow-sm ${fill ? 'mini-heatmap--fill' : ''} ${className}`}
+    >
       <div className="flex items-center justify-between mb-2">
         <span className="t-subtle-title">{title}</span>
         {onOpen && (
@@ -103,32 +161,46 @@ export default function MiniHeatmap({
           </button>
         )}
       </div>
-      <div className="mini-heatmap-months" aria-hidden="true">
+      <div className="mini-heatmap-months" aria-hidden="true" style={columns}>
         {months.map((m, w) => (
-          <span key={w} className={m.mobileOnly ? 'mini-heatmap-month--mobile' : undefined}>
+          <span
+            key={w}
+            className={m.mobileOnly ? 'mini-heatmap-month--mobile' : undefined}
+            style={w < hiddenWeeks ? { display: 'none' } : undefined}
+          >
             {m.text}
           </span>
         ))}
       </div>
-      <div className="mini-heatmap-grid">
-        {days.map((day) => (
-          <div
-            key={day.date}
-            role="button"
-            tabIndex={-1}
-            title={day.date}
-            aria-label={`Выбрать ${day.date}`}
-            onClick={() => onSelectDate(day.date)}
-            className={`mini-heatmap-cell aspect-square rounded-[2px] cursor-pointer ${
-              day.date === selectedDate ? 'mini-heatmap-cell--selected' : ''
-            }`}
-            style={{
-              backgroundColor: day.ws.some((w) => !w.isSkip)
-                ? getIntensityColor(day.ws)
-                : getSkipBackgroundColor(day.ws),
-            }}
-          />
-        ))}
+      <div
+        ref={bodyRef}
+        className="mini-heatmap-body"
+        style={fit ? { minHeight: fit.minHeight } : undefined}
+      >
+        <div
+          className={`mini-heatmap-grid ${fit ? 'mini-heatmap-grid--fit' : ''}`}
+          style={fit ? { ...columns, height: fit.gridHeight } : undefined}
+        >
+          {days.map((day, i) => (
+            <div
+              key={day.date}
+              role="button"
+              tabIndex={-1}
+              title={day.date}
+              aria-label={`Выбрать ${day.date}`}
+              onClick={() => onSelectDate(day.date)}
+              className={`mini-heatmap-cell aspect-square rounded-[2px] cursor-pointer ${
+                day.date === selectedDate ? 'mini-heatmap-cell--selected' : ''
+              }`}
+              style={{
+                display: i < hiddenWeeks * 7 ? 'none' : undefined,
+                backgroundColor: day.ws.some((w) => !w.isSkip)
+                  ? getIntensityColor(day.ws)
+                  : getSkipBackgroundColor(day.ws),
+              }}
+            />
+          ))}
+        </div>
       </div>
     </div>
   )
