@@ -3329,9 +3329,34 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   box-shadow: 0 0 12px var(--term-glow);
 }
 
-/* ---- Неделя: 7 дней, состояние дня — none · part · full · empty ---- */
+/* ---- Полоса календаря: стрелки по неделе + 7 дней, последний — сегодня ---- */
+.subst-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0.375rem;
+}
+.subst-strip__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  border: 1px solid var(--term-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--term-green);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.subst-strip__nav:hover:not(:disabled) {
+  border-color: var(--term-line-strong);
+  background: var(--term-panel-2);
+}
+.subst-strip__nav:disabled { opacity: 0.3; cursor: default; }
 .subst-week {
   display: grid;
+  flex: 1;
+  min-width: 0;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.375rem;
 }
@@ -3339,9 +3364,9 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
+  gap: 0.15rem;
   min-width: 0;
-  padding: 0.4rem 0.15rem;
+  padding: 0.35rem 0.15rem 0.45rem;
   border: 1px solid var(--term-line);
   border-radius: 6px;
   background: transparent;
@@ -3350,12 +3375,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   cursor: pointer;
   transition: border-color 0.15s, background-color 0.15s;
 }
-.subst-week__day:hover:not(:disabled) { border-color: var(--term-line-strong); }
-.subst-week__day:disabled {
-  cursor: default;
-  opacity: 0.35;
-  border-style: dashed;
-}
+.subst-week__day:hover { border-color: var(--term-line-strong); }
 .subst-week__dow {
   color: var(--term-dim);
   font-size: 0.65rem;
@@ -3364,23 +3384,43 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .subst-week__num {
   color: var(--term-bright);
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
 }
-.subst-week__stat {
+/* Точка на каждое вещество дня: закрашена — принято */
+.subst-week__dots {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  height: 0.5rem;
+  align-items: center;
   color: var(--term-dim);
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-variant-numeric: tabular-nums;
 }
+.subst-week__dots i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--term-line-strong);
+  border-radius: 50%;
+}
+.subst-week__dots i.on {
+  border-color: var(--term-green);
+  background: var(--term-green);
+  box-shadow: 0 0 4px var(--term-glow);
+}
 .subst-week__day--part { border-color: rgba(255, 180, 84, 0.55); }
-.subst-week__day--part .subst-week__stat { color: var(--term-amber); }
+.subst-week__day--part .subst-week__dots i.on {
+  border-color: var(--term-amber);
+  background: var(--term-amber);
+  box-shadow: none;
+}
 .subst-week__day--full {
   border-color: var(--term-green);
   background: rgba(var(--term-rgb), 0.13);
 }
-.subst-week__day--full .subst-week__stat { color: var(--term-green); }
-.subst-week__day--today .subst-week__dow { color: var(--term-bright); }
+.subst-week__day--today .subst-week__dow { color: var(--term-amber); font-weight: 700; }
 .subst-week__day--selected {
   outline: 2px solid var(--term-green);
   outline-offset: 1px;
@@ -3401,7 +3441,17 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .subst-catalog {
   gap: 1rem;
-  align-items: start;
+}
+/* Плитки одного ряда — одной высоты; «Состав» прижат к низу, чтобы кнопки
+   стояли на одной линии. Раскрытый состав в своём ряду тянет соседей вниз —
+   это честнее «лесенки» */
+.subst-card {
+  display: flex;
+  flex-direction: column;
+}
+.subst-card > .subst-comp {
+  margin-top: auto;
+  padding-top: 0.75rem;
 }
 .subst-check {
   display: flex;
@@ -3491,6 +3541,86 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 /* ---- Карточка справочника: «не принимаю» — приглушена ---- */
 .subst-card--off { opacity: 0.6; }
 .subst-card--off .t-card-title { text-shadow: none; }
+
+/* ---- «Обзор»: строка приёма за день ---- */
+.intake-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--term-line);
+  border-left: 3px solid var(--term-amber);
+  border-radius: 0.75rem;
+  background: var(--term-panel);
+}
+.intake-strip--full { border-left-color: var(--term-green); }
+.intake-strip__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+.intake-strip__title { text-decoration: none; }
+.intake-strip__title:hover { text-decoration: underline; }
+.intake-strip .subst-counter {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.85rem;
+}
+.intake-strip__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.intake-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: min(16rem, 100%);
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.4rem;
+  border: 1px dashed rgba(255, 180, 84, 0.55);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--term-amber);
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.intake-pill:hover { background: var(--term-panel-2); }
+.intake-pill__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+.intake-pill__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.intake-pill--taken {
+  border-style: solid;
+  border-color: var(--term-green);
+  background: rgba(var(--term-rgb), 0.13);
+  color: var(--term-bright);
+}
+.intake-pill--taken .intake-pill__mark {
+  border-color: var(--term-green);
+  background: var(--term-green);
+  color: var(--term-bg);
+}
 
 /* ---- Плашки приёма поверх 3D-тела (рядом с баффами): цвет — по виду ---- */
 .buff-chip--supplement {

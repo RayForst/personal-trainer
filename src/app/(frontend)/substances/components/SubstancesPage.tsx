@@ -71,11 +71,10 @@ const KIND_ORDER: Record<SubstanceKind, number> = { vitamin: 0, supplement: 1, m
 /** Ключ отметки «вещество принято в этот день» */
 const intakeKey = (substanceId: string, day: string) => `${substanceId}|${day}`
 
-/** Понедельник недели, в которую попадает день */
-const weekStartOf = (day: string) => {
-  const dow = new Date(`${day}T00:00:00.000Z`).getUTCDay() // 0 = вс
-  return shiftDayKey(day, -((dow + 6) % 7))
-}
+/** Сколько дней видно в полосе календаря */
+const WINDOW_DAYS = 7
+
+const minDay = (a: string, b: string) => (a < b ? a : b)
 
 /** Полдень локального дня — для подписей (день недели, число, месяц) */
 const dayToDate = (day: string) => new Date(`${day}T12:00:00`)
@@ -101,6 +100,8 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
   // «Сегодня» — по часам оператора, поэтому только на клиенте (не при SSR)
   const [today, setToday] = useState<string | null>(null)
   const [day, setDay] = useState<string | null>(null)
+  /** Последний день полосы календаря: по умолчанию сегодня — будущего в полосе нет */
+  const [windowEnd, setWindowEnd] = useState<string | null>(null)
 
   const [filterKind, setFilterKind] = useState<SubstanceKind | ''>('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -118,7 +119,10 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
       if (document.visibilityState === 'hidden') return
       const now = localDayKey()
       setToday((prevToday) => {
-        if (prevToday !== now) setDay((d) => (d === null || d === prevToday ? now : d))
+        if (prevToday !== now) {
+          setDay((d) => (d === null || d === prevToday ? now : d))
+          setWindowEnd((w) => (w === null || w === prevToday ? now : w))
+        }
         return now
       })
     }
@@ -149,7 +153,10 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
     void fetchSubstances()
   }, [fetchSubstances])
 
-  const weekStart = useMemo(() => (day ? weekStartOf(day) : null), [day])
+  const weekStart = useMemo(
+    () => (windowEnd ? shiftDayKey(windowEnd, -(WINDOW_DAYS - 1)) : null),
+    [windowEnd],
+  )
 
   const fetchIntakes = useCallback(async (from: string) => {
     const to = shiftDayKey(from, 6)
@@ -365,7 +372,21 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
     )
   }, [substances, filterKind, searchQuery])
 
-  const ready = !loading && today !== null && day !== null && weekStart !== null
+  const ready =
+    !loading && today !== null && day !== null && windowEnd !== null && weekStart !== null
+
+  const goToday = () => {
+    if (!today) return
+    setDay(today)
+    setWindowEnd(today)
+  }
+
+  /** Листаем полосу на неделю; выбранный день едет вместе с ней (тот же день недели) */
+  const shiftWindow = (delta: number) => {
+    if (!today || !day || !windowEnd) return
+    setWindowEnd(minDay(today, shiftDayKey(windowEnd, delta)))
+    setDay(minDay(today, shiftDayKey(day, delta)))
+  }
 
   const dayPanel = () => {
     if (!ready) return null
@@ -383,35 +404,18 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
 
     return (
       <section className="bg-white rounded-xl shadow-sm mb-6 overflow-hidden">
-        <div className="flex items-center gap-2 p-4 sm:px-5">
-          <button
-            type="button"
-            className={`${iconBtnCls} shrink-0 text-green-600 hover:bg-green-50`}
-            onClick={() => setDay(shiftDayKey(day, -1))}
-            aria-label="Предыдущий день"
-          >
-            <ChevronLeft size={18} aria-hidden />
-          </button>
+        <div className="flex items-center gap-3 px-4 pt-4 pb-3 sm:px-5">
           <div className="min-w-0">
             <h2 className="m-0 t-section-title truncate">{dayLabel}</h2>
             <div className="subst-day-sub">
               <span>{relative}</span>
               {day !== today && (
-                <button type="button" onClick={() => setDay(today)}>
+                <button type="button" onClick={goToday}>
                   на сегодня →
                 </button>
               )}
             </div>
           </div>
-          <button
-            type="button"
-            className={`${iconBtnCls} shrink-0 text-green-600 hover:bg-green-50 disabled:opacity-30 disabled:cursor-not-allowed`}
-            onClick={() => setDay(shiftDayKey(day, 1))}
-            disabled={day >= today}
-            aria-label="Следующий день"
-          >
-            <ChevronRight size={18} aria-hidden />
-          </button>
           {stats.total > 0 && (
             <span
               className={`subst-counter ml-auto ${stats.taken === stats.total ? 'subst-counter--full' : ''}`}
@@ -422,44 +426,60 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
           )}
         </div>
 
-        {/* Неделя: видно, какие дни закрыты, клик — перейти к дню и поправить */}
-        <div className="subst-week px-4 sm:px-5 pb-4">
-          {Array.from({ length: 7 }, (_, i) => shiftDayKey(weekStart, i)).map((d) => {
-            const s = dayStats(d)
-            const future = d > today
-            const state =
-              future || s.total === 0
-                ? 'empty'
-                : s.taken === s.total
-                  ? 'full'
-                  : s.taken > 0
-                    ? 'part'
-                    : 'none'
-            const date = dayToDate(d)
-            return (
-              <button
-                key={d}
-                type="button"
-                disabled={future}
-                onClick={() => setDay(d)}
-                aria-pressed={d === day}
-                aria-label={`${date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}${
-                  future ? '' : `: принято ${s.taken} из ${s.total}`
-                }`}
-                className={`subst-week__day subst-week__day--${state} ${
-                  d === day ? 'subst-week__day--selected' : ''
-                } ${d === today ? 'subst-week__day--today' : ''}`}
-              >
-                <span className="subst-week__dow">
-                  {date.toLocaleDateString('ru-RU', { weekday: 'short' })}
-                </span>
-                <span className="subst-week__num">{date.getDate()}</span>
-                <span className="subst-week__stat">
-                  {future || s.total === 0 ? '·' : `${s.taken}/${s.total}`}
-                </span>
-              </button>
-            )
-          })}
+        {/* Полоса из 7 дней, последний — сегодня; стрелки листают по неделе.
+            Клик по дню — перейти к нему и поправить отметки */}
+        <div className="subst-strip px-4 sm:px-5 pb-4">
+          <button
+            type="button"
+            className="subst-strip__nav"
+            onClick={() => shiftWindow(-WINDOW_DAYS)}
+            aria-label="Неделей раньше"
+          >
+            <ChevronLeft size={18} aria-hidden />
+          </button>
+          <div className="subst-week">
+            {Array.from({ length: WINDOW_DAYS }, (_, i) => shiftDayKey(weekStart, i)).map((d) => {
+              const s = dayStats(d)
+              const state =
+                s.total === 0 ? 'empty' : s.taken === s.total ? 'full' : s.taken > 0 ? 'part' : 'none'
+              const date = dayToDate(d)
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDay(d)}
+                  aria-pressed={d === day}
+                  aria-label={`${date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}: принято ${s.taken} из ${s.total}`}
+                  className={`subst-week__day subst-week__day--${state} ${
+                    d === day ? 'subst-week__day--selected' : ''
+                  } ${d === today ? 'subst-week__day--today' : ''}`}
+                >
+                  <span className="subst-week__dow">
+                    {d === today ? 'сег' : date.toLocaleDateString('ru-RU', { weekday: 'short' })}
+                  </span>
+                  <span className="subst-week__num">{date.getDate()}</span>
+                  <span className="subst-week__dots" aria-hidden>
+                    {s.total === 0
+                      ? '·'
+                      : s.total <= 6
+                        ? Array.from({ length: s.total }, (_, k) => (
+                            <i key={k} className={k < s.taken ? 'on' : ''} />
+                          ))
+                        : `${s.taken}/${s.total}`}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            className="subst-strip__nav"
+            onClick={() => shiftWindow(WINDOW_DAYS)}
+            disabled={windowEnd >= today}
+            aria-label="Неделей позже"
+          >
+            <ChevronRight size={18} aria-hidden />
+          </button>
         </div>
 
         <div className="border-t border-gray-200 p-4 sm:p-5">
@@ -586,7 +606,7 @@ export default function SubstancesPage({ embedded = false }: SubstancesPageProps
                       return (
                         <div
                           key={s.id}
-                          className={`bg-white rounded-xl p-4 sm:p-5 shadow-sm transition-all hover:shadow-md min-w-0 ${
+                          className={`subst-card bg-white rounded-xl p-4 sm:p-5 shadow-sm transition-all hover:shadow-md min-w-0 ${
                             s.active === false ? 'subst-card--off' : ''
                           }`}
                         >

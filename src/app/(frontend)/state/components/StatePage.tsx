@@ -15,8 +15,10 @@ import HomePage from '../../components/HomePage'
 import AddWorkoutModal from '../../components/AddWorkoutModal'
 import WorkoutStats from '../../components/WorkoutStats'
 import CharacterStats from './CharacterStats'
+import IntakeStrip from './IntakeStrip'
 import WorkoutList from '../../workout/[date]/components/WorkoutList'
 import { useIsDesktop } from '@/lib/use-is-desktop'
+import { localDayKey } from '@/lib/substances'
 import { Splitter, splitPaneStyle, useSplit } from '../../components/Splitter'
 import type { Workout } from '@/payload-types'
 
@@ -68,6 +70,11 @@ export default function StatePage() {
   }, [searchParams, router])
 
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0])
+  // «Сегодня» — по местному календарю (после полуночи по UTC ещё вчера);
+  // только на клиенте, чтобы не разойтись с серверным рендером
+  useEffect(() => {
+    setDate(localDayKey())
+  }, [])
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [workoutsLoading, setWorkoutsLoading] = useState(false)
   const [historyWorkouts, setHistoryWorkouts] = useState<Workout[]>([])
@@ -202,6 +209,9 @@ export default function StatePage() {
                       selectedDate={date}
                       onSelectDate={setDate}
                     />
+
+                    {/* Витамины и прочее за день: отметка в один клик */}
+                    <IntakeStrip date={date} />
 
                     <section className="shrink-0 min-w-0 bg-white rounded-xl shadow-sm p-3 sm:px-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
