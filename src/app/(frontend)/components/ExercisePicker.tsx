@@ -99,8 +99,9 @@ export default function ExercisePicker({
 
   const query = value.trim().toLowerCase()
   const matches = useMemo(() => {
-    if (!query) return catalog.slice(0, 30)
-    return catalog.filter((e) => e.name.toLowerCase().includes(query)).slice(0, 30)
+    // Без запроса показываем весь справочник (список прокручивается)
+    if (!query) return catalog
+    return catalog.filter((e) => e.name.toLowerCase().includes(query)).slice(0, 50)
   }, [catalog, query])
 
   const exactMatch = useMemo(

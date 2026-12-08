@@ -51,7 +51,8 @@ export async function GET(request: NextRequest) {
     const query: any = {
       collection: 'exercises',
       sort: 'name',
-      limit: 100,
+      // Справочник отдаём целиком: селектор в форме тренировки ищет по нему на клиенте
+      limit: 1000,
     }
 
     const conditions: any[] = []

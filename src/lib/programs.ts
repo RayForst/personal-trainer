@@ -131,6 +131,28 @@ function setValue(metric: TargetMetric, set: WorkoutSet, item: ProgramItem): num
   return set.reps || set.duration || set.distance ? 1 : 0
 }
 
+/**
+ * Подходы «ровно по цели» — ими заполняется запись в тренировке, когда
+ * упражнение отмечают прямо из программы. Формат полей — как в форме тренировки.
+ */
+export function targetSets(item: ProgramItem): Array<{
+  reps?: string
+  weight?: string
+  duration?: string
+  distance?: string
+}> {
+  const metric = targetMetric(item)
+  const one =
+    metric === 'seconds'
+      ? { duration: String(item.seconds) }
+      : metric === 'reps'
+        ? { reps: String(item.reps), ...(item.weight ? { weight: String(item.weight) } : {}) }
+        : metric === 'meters'
+          ? { distance: String(item.meters! / 1000) }
+          : {}
+  return Array.from({ length: metric === 'any' ? 1 : Math.max(1, item.sets || 1) }, () => ({ ...one }))
+}
+
 /** Одно упражнение в одной тренировке (подходы всех его записей за тренировку) */
 interface Session {
   date: string

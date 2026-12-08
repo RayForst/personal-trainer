@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, Lock, Star } from 'lucide-react'
 import type { Exercise, Goal, Media, Program } from '@/payload-types'
 import { showToast } from '@/lib/toast'
-import { useTerminalDataChanged } from '@/lib/terminal-events'
+import { emitTerminalDataChanged, useTerminalDataChanged } from '@/lib/terminal-events'
 import { EXERCISE_TYPE_LABEL } from '@/lib/exercises'
 import {
   formatTarget,
@@ -69,7 +69,7 @@ function Stars({ value }: { value: number }) {
 
 /** Строка под плиткой: что уже сделано относительно цели */
 function tileFact(item: ProgramItem, p: ItemProgress): string {
-  if (p.manual) return 'зачтено вручную'
+  if (p.manual) return 'отмечено без тренировки'
   if (p.status === 'done') return p.doneDate ? `зачёт ${formatDay(p.doneDate)}` : 'зачёт'
   if (p.attempts === 0) return 'нет записей'
   if (p.required > 1 && p.hits > 0) return `${p.hits} из ${p.required} трен.`
@@ -137,6 +137,30 @@ export default function ProgramPage({ programId }: { programId: string }) {
       await load()
     } catch (error) {
       showToast.error(error instanceof Error ? error.message : 'Ошибка сохранения')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** Отметить выполнение = записать упражнение по цели в тренировку за сегодня */
+  const logItem = async (stageId?: string | null, itemId?: string | null) => {
+    if (!program) return
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/programs/${program.id}/log`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stageId, itemId }),
+      })
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(data.error || 'Ошибка записи')
+      }
+      showToast.success(`Записано в тренировку «${program.title}» за сегодня`)
+      emitTerminalDataChanged({ collections: ['workouts'] })
+      await load()
+    } catch (error) {
+      showToast.error(error instanceof Error ? error.message : 'Ошибка записи')
     } finally {
       setSaving(false)
     }
@@ -400,10 +424,11 @@ export default function ProgramPage({ programId }: { programId: string }) {
                 state={tileState(sel.stageProgress, sel.progress)}
                 lockReason={sel.stageProgress.lockReason}
                 saving={saving}
-                onToggleManual={(done) =>
+                onLog={() => logItem(sel.stage.id, sel.item.id)}
+                onClearManual={() =>
                   patch(
-                    { item: { stageId: sel.stage.id, itemId: sel.item.id, done } },
-                    done ? 'Зачтено вручную' : 'Ручная отметка снята',
+                    { item: { stageId: sel.stage.id, itemId: sel.item.id, done: false } },
+                    'Ручная отметка снята',
                   )
                 }
               />
@@ -421,14 +446,16 @@ function ItemDetails({
   state,
   lockReason,
   saving,
-  onToggleManual,
+  onLog,
+  onClearManual,
 }: {
   item: ProgramItem
   progress: ItemProgress
   state: TileState
   lockReason: string | null
   saving: boolean
-  onToggleManual: (done: boolean) => void
+  onLog: () => void
+  onClearManual: () => void
 }) {
   const exercise = exerciseOf(item)
   const metric = targetMetric(item)
@@ -507,22 +534,35 @@ function ItemDetails({
       {!doneByWorkouts && !p.manual && (
         <p className="m-0 t-muted">
           {exercise
-            ? `Чтобы зачлось, запиши в тренировке упражнение «${exercise.name}» из справочника${
-                metric === 'any' ? '.' : ` — ${formatTarget(item)}.`
-              }${metric === 'meters' ? ' Дистанция пишется в километрах: 15 м = 0.015.' : ''}`
+            ? `Зачтётся от записи в тренировке: упражнение «${exercise.name}»${
+                metric === 'any' ? '' : ` — ${formatTarget(item)}`
+              }. Кнопка ниже добавит такую запись за сегодня, либо внеси её сам во вкладке «Тело»${
+                metric === 'meters' ? ' (дистанция — в километрах: 15 м = 0.015)' : ''
+              }.`
             : 'Упражнение удалено из справочника — зачесть по тренировкам нельзя.'}
         </p>
       )}
 
-      {!doneByWorkouts && (
-        <div className="flex justify-end pt-2 border-t border-gray-200">
+      {!doneByWorkouts && exercise && (
+        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-gray-200">
+          {p.manual && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClearManual}
+              className="border border-gray-300 text-gray-600 py-2 px-4 rounded-md text-sm font-medium uppercase tracking-wider cursor-pointer transition-all duration-200 hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Снять отметку
+            </button>
+          )}
           <button
             type="button"
             disabled={saving}
-            onClick={() => onToggleManual(!p.manual)}
+            onClick={onLog}
+            title="Добавит упражнение с подходами по цели в тренировку за сегодня"
             className="border border-green-600 text-green-600 py-2 px-4 rounded-md text-sm font-medium uppercase tracking-wider cursor-pointer transition-all duration-200 hover:bg-green-600 hover:text-white disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {p.manual ? 'Снять ручную отметку' : 'Зачесть вручную'}
+            {p.manual ? 'Перенести в тренировку' : 'Записать выполнение'}
           </button>
         </div>
       )}
