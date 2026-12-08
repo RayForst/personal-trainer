@@ -188,7 +188,7 @@ export default function ProgramPage({ programId }: { programId: string }) {
   return (
     <div className="triptych-container relative flex w-full h-[calc(100vh-var(--header-height))] mt-[var(--header-height)] overflow-hidden">
       <main className="center-content flex-1 min-h-0 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full">
-        <div className="w-full max-w-[1500px] mx-auto flex flex-col gap-4 lg:gap-6">
+        <div className="w-full flex flex-col gap-4 lg:gap-6">
           <div className="flex flex-col gap-2 min-w-0">
             <Link href="/programs" className="prog-back">
               ← Все программы
@@ -307,7 +307,8 @@ export default function ProgramPage({ programId }: { programId: string }) {
                 </div>
               </section>
 
-              {/* Этапы с плитками упражнений */}
+              {/* Этапы с плитками упражнений; на очень широком экране — в две колонки */}
+              <div className="grid grid-cols-1 min-[1800px]:grid-cols-2 gap-4 lg:gap-6 items-start">
               {stages.map((stage, si) => {
                 const sp = progress.stages[si]
                 return (
@@ -349,7 +350,7 @@ export default function ProgramPage({ programId }: { programId: string }) {
                       </label>
                     )}
 
-                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-3">
+                    <div className="prog-tiles">
                       {(stage.items || []).map((item, ii) => {
                         const ip = sp.items[ii]
                         const state = tileState(sp, ip)
@@ -387,6 +388,7 @@ export default function ProgramPage({ programId }: { programId: string }) {
                   </section>
                 )
               })}
+              </div>
             </>
           )}
         </div>

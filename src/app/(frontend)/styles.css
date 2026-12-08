@@ -3678,3 +3678,23 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 .op-quick__btn:hover:not(:disabled),
 .op-quick__btn:focus-visible { color: var(--term-green); border-color: var(--term-line-strong); outline: none; }
 .op-quick__btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---- Сетки на всю ширину: колонок столько, сколько помещается ---- */
+.prog-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.5rem;
+}
+.prog-cards {
+  display: grid;
+  /* auto-fit: когда программ мало, карточки делят всю ширину */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+@media (min-width: 640px) {
+  .prog-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.75rem;
+  }
+}

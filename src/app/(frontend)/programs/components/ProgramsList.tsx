@@ -46,7 +46,7 @@ export default function ProgramsList() {
   return (
     <div className="triptych-container relative flex w-full h-[calc(100vh-var(--header-height))] mt-[var(--header-height)] overflow-hidden">
       <main className="center-content flex-1 min-h-0 flex flex-col gap-6 p-6 overflow-y-auto min-w-0 w-full">
-        <div className="w-full max-w-[1500px] mx-auto flex flex-col gap-4 lg:gap-6">
+        <div className="w-full flex flex-col gap-4 lg:gap-6">
           <h1 className="m-0 t-page-title">Программы</h1>
 
           {loading ? (
@@ -58,7 +58,7 @@ export default function ProgramsList() {
               Программ пока нет. Заведи первую скриптом: <code>pnpm program:seed --apply</code>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 items-stretch">
+            <div className="prog-cards">
               {programs.map((program) => {
                 const { progress } = program
                 const stages = program.stages || []
