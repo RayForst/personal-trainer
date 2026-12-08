@@ -1814,27 +1814,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   z-index: 1;
 }
 
-/* Десктоп, вкладка «Обзор»: сетка забирает свободную высоту колонки, чтобы под
-   панелью дня не оставалось дыры. Меньше квадратных ячеек не сжимается: когда
-   панель дня вырастает, сетка возвращается к квадратам и колонка скроллится. */
-@media (min-width: 1024px) {
-  .mini-heatmap--fill {
-    display: flex;
-    flex-direction: column;
-    flex: 1 0 auto;
-  }
-
-  .mini-heatmap--fill > .mini-heatmap-grid {
-    flex: 1 0 auto;
-    grid-template-rows: repeat(7, minmax(auto, 1fr));
-  }
-
-  .mini-heatmap--fill .mini-heatmap-cell {
-    align-self: stretch;
-    justify-self: stretch;
-  }
-}
-
 @media (max-width: 1023.98px) {
   .mini-heatmap-grid {
     grid-template-columns: repeat(26, minmax(0, 1fr));
