@@ -156,8 +156,8 @@ export default function StatePage() {
               <aside
                 style={isDesktop ? splitPaneStyle(bodySplit.value, 0) : undefined}
                 className="order-2 lg:order-none lg:flex-[4] min-w-0 flex flex-col h-[60vh] lg:h-auto lg:min-h-0 max-lg:m-2 max-lg:mb-0">
-                <div className="h-full rounded-xl overflow-hidden shadow-lg border border-gray-200/80 bg-[rgb(18,27,20)] flex flex-col">
-                  <h3 className="m-0 py-3 px-4 text-sm font-semibold text-emerald-300/95 bg-[rgb(12,18,14)] border-b border-emerald-500/20 shrink-0">
+                <div className="h-full rounded-xl overflow-hidden shadow-lg border border-gray-200/80 bg-[var(--term-screen)] flex flex-col">
+                  <h3 className="m-0 py-3 px-4 text-sm font-semibold text-emerald-300/95 bg-[var(--term-deep)] border-b border-emerald-500/20 shrink-0">
                     Визуализация
                   </h3>
                   <div className="flex-1 min-h-0">

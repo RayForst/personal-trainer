@@ -37,7 +37,7 @@ export default function MeasurementStripsOverlay({
             style={{ top: `${zone.yPercent}%`, transform: 'translateY(-50%)' }}
           >
             <div className="absolute left-0 right-0 h-px border-t border-dashed border-emerald-400/60" />
-            <span className="relative z-10 text-xs font-medium text-emerald-300/95 shrink-0 bg-[rgb(12,18,14)]/80 px-2 py-0.5 rounded">
+            <span className="relative z-10 text-xs font-medium text-emerald-300/95 shrink-0 bg-[rgba(var(--term-bg-rgb),0.8)] px-2 py-0.5 rounded">
               {zone.label}: {value} см
             </span>
           </div>

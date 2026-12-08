@@ -140,9 +140,9 @@ export function VaultDoorArt({ idSuffix = 'bg' }: { idSuffix?: string }) {
     <svg viewBox="0 0 200 200" className="vault-door-svg">
       <defs>
         <radialGradient id={gradId} cx="45%" cy="40%" r="70%">
-          <stop offset="0%" stopColor="#1f3a2a" />
-          <stop offset="60%" stopColor="#0d1f14" />
-          <stop offset="100%" stopColor="#06120b" />
+          <stop offset="0%" style={{ stopColor: 'var(--term-panel-2)' }} />
+          <stop offset="60%" style={{ stopColor: 'var(--term-panel)' }} />
+          <stop offset="100%" style={{ stopColor: 'var(--term-bg)' }} />
         </radialGradient>
       </defs>
       {/* Зубцы шестерни */}
@@ -155,21 +155,20 @@ export function VaultDoorArt({ idSuffix = 'bg' }: { idSuffix?: string }) {
             width="12"
             height="16"
             rx="2"
-            fill="#1c3a28"
-            stroke="#46f08a"
+            style={{ fill: 'var(--term-panel-2)', stroke: 'var(--term-green)' }}
             strokeWidth="1.5"
             transform={`rotate(${i * 22.5} 100 100)`}
           />
         ))}
       </g>
       {/* Диск двери */}
-      <circle cx="100" cy="100" r="86" fill={`url(#${gradId})`} stroke="#46f08a" strokeWidth="3" />
+      <circle cx="100" cy="100" r="86" fill={`url(#${gradId})`} style={{ stroke: 'var(--term-green)' }} strokeWidth="3" />
       <circle
         cx="100"
         cy="100"
         r="72"
         fill="none"
-        stroke="rgba(70,240,138,0.45)"
+        style={{ stroke: 'var(--term-glow)' }}
         strokeWidth="1.5"
         strokeDasharray="6 4"
       />
@@ -181,22 +180,22 @@ export function VaultDoorArt({ idSuffix = 'bg' }: { idSuffix?: string }) {
           y1="34"
           x2="100"
           y2="62"
-          stroke="rgba(70,240,138,0.55)"
+          style={{ stroke: 'var(--term-line-strong)' }}
           strokeWidth="3"
           strokeLinecap="round"
           transform={`rotate(${i * 45} 100 100)`}
         />
       ))}
       {/* Ступица + номер */}
-      <circle cx="100" cy="100" r="30" fill="#08160e" stroke="#46f08a" strokeWidth="2.5" />
+      <circle cx="100" cy="100" r="30" style={{ fill: 'var(--term-bg)', stroke: 'var(--term-green)' }} strokeWidth="2.5" />
       <text
         x="100"
         y="108"
         textAnchor="middle"
-        fontFamily="Share Tech Mono, monospace"
+        fontFamily="inherit"
         fontSize="22"
         fontWeight="700"
-        fill="#c9ffe1"
+        style={{ fill: 'var(--term-bright)' }}
         letterSpacing="2"
       >
         111
@@ -208,7 +207,7 @@ export function VaultDoorArt({ idSuffix = 'bg' }: { idSuffix?: string }) {
           cx="100"
           cy="22"
           r="3.2"
-          fill="#46f08a"
+          style={{ fill: 'var(--term-green)' }}
           transform={`rotate(${i * 60 + 30} 100 100)`}
         />
       ))}

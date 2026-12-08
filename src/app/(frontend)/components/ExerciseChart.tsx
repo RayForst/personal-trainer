@@ -21,6 +21,7 @@ import {
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
 import type { Workout } from '@/payload-types'
+import { readTermColors, useUiSettings } from '@/lib/use-ui-settings'
 
 // Регистрируем компоненты Chart.js
 ChartJS.register(
@@ -63,20 +64,21 @@ type TechniqueMetricType = 'totalReps' | 'maxReps' | 'totalDuration'
  */
 type ChartMode = 'new' | 'old'
 
-// Палитра линий — фосфор ЭЛТ (по яркости), плюс янтарь/красный для контраста
-const COLORS = [
-  '#46f08a',
-  '#c9ffe1',
-  '#ffb454',
-  '#2f9e64',
-  '#7dffb3',
-  '#ff5b4c',
-  '#b7ffd6',
-  '#1e5c38',
+// Палитра линий — оттенки текущей палитры терминала (по яркости) плюс янтарь/красный
+// для контраста. Цвета читаются из CSS-переменных: в canvas var() не работает.
+const buildLineColors = (c: ReturnType<typeof readTermColors>) => [
+  c.main,
+  c.bright,
+  c.amber,
+  c.dim,
+  c.hover,
+  c.red,
+  `rgba(${c.rgb}, 0.6)`,
+  c.dimHover,
   '#ffd48a',
-  '#6effa8',
+  `rgba(${c.rgb}, 0.4)`,
   '#ff8f84',
-  '#9be7bd',
+  `rgba(${c.rgb}, 0.8)`,
 ]
 
 export default function ExerciseChart({ workouts }: ExerciseChartProps) {
@@ -87,6 +89,12 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
   const [techniqueMetric, setTechniqueMetric] = useState<TechniqueMetricType>('totalReps')
 
   // Дата год назад для фильтрации
+  // Цвета и шрифт графика — из текущей палитры; пересчитываются при её смене
+  const ui = useUiSettings()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const term = useMemo(() => readTermColors(), [ui.theme, ui.font])
+  const lineColors = useMemo(() => buildLineColors(term), [term])
+
   const oneYearAgo = useMemo(() => {
     const date = new Date()
     date.setFullYear(date.getFullYear() - 1)
@@ -333,7 +341,7 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
   const chartConfig = useMemo(() => {
     const datasets = exercisesToShow.map((exercise, index) => {
       const exerciseData = exerciseDataMap.get(exercise.name)
-      const color = COLORS[index % COLORS.length]
+      const color = lineColors[index % lineColors.length]
 
       const values = sortedDates.map((date) => {
         const point = exerciseData?.get(date)
@@ -344,18 +352,18 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
         label: exercise.displayName,
         data: values,
         borderColor: color,
-        backgroundColor: `${color}22`,
+        backgroundColor: `rgba(${term.rgb}, 0.13)`,
         borderWidth: 2,
         // Одна линия — с фосфорной подсветкой под кривой; несколько — без, чтобы не мешались
         fill: exercisesToShow.length === 1 ? 'origin' : false,
         tension: 0.3,
         pointRadius: 3.5,
-        pointBackgroundColor: '#05100a',
+        pointBackgroundColor: term.bg,
         pointBorderColor: color,
         pointBorderWidth: 2,
         pointHoverRadius: 6,
         pointHoverBackgroundColor: color,
-        pointHoverBorderColor: '#c9ffe1',
+        pointHoverBorderColor: term.bright,
         spanGaps: true,
       }
     })
@@ -364,7 +372,7 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
       labels: chartLabels,
       datasets,
     }
-  }, [exercisesToShow, exerciseDataMap, sortedDates, chartLabels, currentMetric])
+  }, [exercisesToShow, exerciseDataMap, sortedDates, chartLabels, currentMetric, term, lineColors])
 
   const getMetricLabel = (metric: string): string => {
     switch (metric) {
@@ -399,9 +407,9 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
           labels: {
             font: {
               size: 12,
-              family: "'Share Tech Mono', ui-monospace, monospace",
+              family: term.font,
             },
-            color: '#46f08a',
+            color: term.main,
             usePointStyle: false,
             padding: 15,
             boxWidth: 30,
@@ -409,15 +417,15 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
           },
         },
         tooltip: {
-          backgroundColor: 'rgba(10, 26, 17, 0.96)',
-          titleColor: '#c9ffe1',
-          bodyColor: '#46f08a',
-          borderColor: 'rgba(70, 240, 138, 0.55)',
+          backgroundColor: term.panel,
+          titleColor: term.bright,
+          bodyColor: term.main,
+          borderColor: `rgba(${term.rgb}, 0.55)`,
           borderWidth: 1,
           padding: 12,
           cornerRadius: 6,
-          titleFont: { family: "'Share Tech Mono', ui-monospace, monospace", size: 12 },
-          bodyFont: { family: "'Share Tech Mono', ui-monospace, monospace", size: 12 },
+          titleFont: { family: term.font, size: 12 },
+          bodyFont: { family: term.font, size: 12 },
           displayColors: true,
           callbacks: {
             label: (context: TooltipItem<'line'>) => {
@@ -431,15 +439,15 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
       scales: {
         x: {
           grid: {
-            color: 'rgba(70, 240, 138, 0.10)',
-            tickColor: 'rgba(70, 240, 138, 0.35)',
+            color: `rgba(${term.rgb}, 0.10)`,
+            tickColor: `rgba(${term.rgb}, 0.35)`,
           },
-          border: { color: 'rgba(70, 240, 138, 0.35)' },
+          border: { color: `rgba(${term.rgb}, 0.35)` },
           ticks: {
-            color: '#2f9e64',
+            color: term.dim,
             font: {
               size: 11,
-              family: "'Share Tech Mono', ui-monospace, monospace",
+              family: term.font,
             },
             maxRotation: 45,
             minRotation: 45,
@@ -450,24 +458,24 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
         y: {
           beginAtZero: false,
           grid: {
-            color: 'rgba(70, 240, 138, 0.10)',
-            tickColor: 'rgba(70, 240, 138, 0.35)',
+            color: `rgba(${term.rgb}, 0.10)`,
+            tickColor: `rgba(${term.rgb}, 0.35)`,
           },
-          border: { color: 'rgba(70, 240, 138, 0.35)' },
+          border: { color: `rgba(${term.rgb}, 0.35)` },
           ticks: {
-            color: '#2f9e64',
+            color: term.dim,
             font: {
               size: 12,
-              family: "'Share Tech Mono', ui-monospace, monospace",
+              family: term.font,
             },
           },
           title: {
             display: true,
             text: getMetricLabel(currentMetric),
-            color: '#46f08a',
+            color: term.main,
             font: {
               size: 12,
-              family: "'Share Tech Mono', ui-monospace, monospace",
+              family: term.font,
             },
           },
         },
@@ -477,7 +485,7 @@ export default function ExerciseChart({ workouts }: ExerciseChartProps) {
         mode: 'index' as const,
       },
     }),
-    [currentMetric],
+    [currentMetric, term],
   )
 
   const modeTab = (m: ChartMode, label: string, hint: string) => (

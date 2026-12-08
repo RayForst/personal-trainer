@@ -1,6 +1,5 @@
 /* This file is for your main application CSS */
-/* Шрифты — первым @import: после других правил CSS-движок его отбрасывает */
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+/* Шрифты подключает next/font (src/lib/ui-fonts.ts) — переменные --font-*, выбор в themes.css */
 @import 'tailwindcss';
 @import '@payloadcms/ui/css';
 
@@ -10,33 +9,50 @@
 
 body {
   margin: 0;
-  font-family: 'Share Tech Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas,
-    'Liberation Mono', 'Courier New', monospace;
-  letter-spacing: 0.02em;
+  font-family: var(--term-font);
+  letter-spacing: var(--term-tracking, 0.02em);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--color-bg);
   color: var(--color-text);
-  text-shadow: 0 0 1px rgba(80, 255, 150, 0.35);
+  text-shadow: 0 0 1px rgba(var(--term-rgb), 0.35);
 }
 
 :root {
   --gap: 24px;
   --header-height: 60px;
 
-  /* ===== Pip-Boy / Fallout фосфорная палитра ===== */
-  --term-bg: #05100a;          /* экран — почти чёрный с зелёным оттенком */
+  /* ===== Pip-Boy / Fallout фосфорная палитра (по умолчанию) =====
+     Остальные палитры — themes.css: html[data-theme='…'] переопределяет
+     только базовые токены; линии/свечение ниже выводятся из --term-rgb. */
+  --term-rgb: 70, 240, 138;        /* основной фосфор тройкой — для rgba() */
+  --term-bright-rgb: 201, 255, 225;
+  --term-bg-rgb: 5, 16, 10;
+  --term-bg: #05100a;          /* экран — почти чёрный с оттенком палитры */
   --term-panel: #0a1a11;       /* панель/карточка */
   --term-panel-2: #0e2417;     /* вложенная панель / hover */
-  --term-green: #46f08a;       /* основной фосфор */
+  --term-deep: #03100a;        /* корпус/зазор — темнее экрана */
+  --term-screen: rgb(18, 27, 20); /* подложка 3D-превью */
+  --term-green: #46f08a;       /* основной фосфор (имя историческое: это цвет палитры) */
   --term-bright: #c9ffe1;      /* заголовки / акцент */
   --term-dim: #2f9e64;         /* приглушённый текст */
-  --term-line: rgba(70, 240, 138, 0.30);   /* границы */
-  --term-line-strong: rgba(70, 240, 138, 0.55);
-  --term-glow: rgba(70, 240, 138, 0.45);   /* свечение */
+  --term-hover: #6effa8;       /* залитая кнопка под курсором */
+  --term-dim-hover: #3bbf7a;
+  --term-line: rgba(var(--term-rgb), 0.30);   /* границы */
+  --term-line-strong: rgba(var(--term-rgb), 0.55);
+  --term-glow: rgba(var(--term-rgb), 0.45);   /* свечение */
+  /* Подкраска нативной иконки календаря: sepia даёт ~38°, доворачиваем до тона палитры */
+  --term-icon-hue: 85deg;
+  /* Шеврон селектов: в data-URL переменные не работают, поэтому готовая картинка на палитру */
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%2346f08a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23c9ffe1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   --term-red: #ff5b4c;         /* отрицательные значения / удаление */
   --term-red-glow: rgba(255, 91, 76, 0.5);
   --term-amber: #ffb454;       /* предупреждения / важное */
+  /* Характеристика СИЛ — всегда зелёная, от палитры не зависит (как ВЫН/ЛОВ/ЗДР) */
+  --stat-str: #46f08a;
+  --stat-str-glow: rgba(70, 240, 138, 0.45);
+  --stat-str-line: rgba(70, 240, 138, 0.55);
 
   /* ===== Совместимость со старыми переменными (теперь = фосфор) ===== */
   --color-bg: var(--term-bg);
@@ -51,18 +67,18 @@ body {
   --color-text-body: var(--term-green);
   --color-text-muted: var(--term-dim);
   --color-primary: var(--term-green);
-  --color-primary-hover: #6effa8;
+  --color-primary-hover: var(--term-hover);
   --color-primary-ring: var(--term-glow);
-  --color-primary-ring-sm: rgba(70, 240, 138, 0.22);
+  --color-primary-ring-sm: rgba(var(--term-rgb), 0.22);
   --color-success: var(--term-green);
-  --color-success-hover: #6effa8;
+  --color-success-hover: var(--term-hover);
   --color-danger: var(--term-red);
   --color-danger-hover: #ff7a6d;
   --color-warning: var(--term-amber);
   --color-warning-light: var(--term-amber);
   --color-neutral: var(--term-dim);
-  --color-neutral-hover: #3bbf7a;
-  --shadow-card: 0 0 0 1px var(--term-line), 0 0 18px rgba(70, 240, 138, 0.08);
+  --color-neutral-hover: var(--term-dim-hover);
+  --shadow-card: 0 0 0 1px var(--term-line), 0 0 18px rgba(var(--term-rgb), 0.08);
   /* Точка перехода десктоп → мобильный (совпадает с Tailwind lg) */
   --bp-lg: 1024px;
 }
@@ -185,7 +201,7 @@ body {
 
 /* Body3D — тёмный фон и эффект экрана (как .App:after в pet) */
 .body3d-container {
-  background-color: rgb(18, 27, 20);
+  background-color: var(--term-screen);
   background-image: linear-gradient(transparent 50%, rgba(10, 15, 8, 0.1) 50%),
     radial-gradient(transparent 65%, rgba(2, 10, 1, 0.6) 100%);
   background-size: 4px 4px, 100%;
@@ -280,8 +296,8 @@ body {
 }
 
 .buff-chip {
-  --buff-color: var(--term-green);
-  --buff-glow: var(--term-glow);
+  --buff-color: var(--stat-str);
+  --buff-glow: var(--stat-str-glow);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -289,9 +305,9 @@ body {
   max-width: 100%;
   padding: 0.3rem 0.5rem 0.4rem;
   overflow: hidden;
-  border: 1px solid var(--term-line-strong);
+  border: 1px solid var(--stat-str-line);
   border-radius: 4px;
-  background: rgba(5, 16, 10, 0.82);
+  background: rgba(var(--term-bg-rgb), 0.82);
   color: var(--buff-color);
   font-family: inherit;
   font-size: 0.75rem;
@@ -362,7 +378,7 @@ body {
   align-self: flex-start;
   padding: 0.15rem 0.4rem;
   border: none;
-  background: rgba(5, 16, 10, 0.82);
+  background: rgba(var(--term-bg-rgb), 0.82);
   color: var(--term-dim);
   font-family: inherit;
   font-size: 0.65rem;
@@ -373,7 +389,7 @@ body {
 
 /* Аура за телом, пока действует хоть один бафф (янтарная — если есть рекорд) */
 .buff-aura {
-  --aura-color: rgba(70, 240, 138, 0.2);
+  --aura-color: rgba(var(--term-rgb), 0.2);
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -707,7 +723,7 @@ body {
 .notes-toggle.has-notes {
   color: var(--term-green);
   border-color: var(--term-line-strong);
-  box-shadow: 0 0 8px rgba(70, 240, 138, 0.18);
+  box-shadow: 0 0 8px rgba(var(--term-rgb), 0.18);
 }
 
 .set-row input {
@@ -938,7 +954,7 @@ body {
 .exercise-trend--up {
   color: var(--term-green);
   border-color: var(--term-line-strong);
-  background: rgba(70, 240, 138, 0.1);
+  background: rgba(var(--term-rgb), 0.1);
   text-shadow: 0 0 6px var(--term-glow);
 }
 .exercise-trend--down {
@@ -967,7 +983,7 @@ body {
 
 /* Во что упражнение дало опыт — цвета те же, что у характеристик (.char-stat) */
 .exercise-stat {
-  --stat-color: var(--term-green);
+  --stat-color: var(--stat-str);
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -1369,7 +1385,7 @@ body::after {
   pointer-events: none;
   background:
     radial-gradient(125% 125% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.55) 100%),
-    radial-gradient(120% 80% at 50% 0%, rgba(70, 240, 138, 0.06), transparent 60%);
+    radial-gradient(120% 80% at 50% 0%, rgba(var(--term-rgb), 0.06), transparent 60%);
 }
 
 @keyframes term-flicker {
@@ -1405,9 +1421,9 @@ body::after {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(70, 240, 138, 0.04) 35%,
-    rgba(70, 240, 138, 0.09) 50%,
-    rgba(70, 240, 138, 0.04) 65%,
+    rgba(var(--term-rgb), 0.04) 35%,
+    rgba(var(--term-rgb), 0.09) 50%,
+    rgba(var(--term-rgb), 0.04) 65%,
     transparent 100%
   );
   animation: crt-sweep 9s linear infinite;
@@ -1430,9 +1446,9 @@ body::after {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(120, 255, 180, 0.14) 40%,
-    rgba(210, 255, 230, 0.26) 50%,
-    rgba(120, 255, 180, 0.14) 60%,
+    rgba(var(--term-rgb), 0.14) 40%,
+    rgba(var(--term-bright-rgb), 0.26) 50%,
+    rgba(var(--term-rgb), 0.14) 60%,
     transparent 100%
   );
   animation: crt-tear 13s steps(1) infinite;
@@ -1511,7 +1527,7 @@ textarea:focus {
 /* ---- Заголовки: свечение дышит, «>» подмигивает как курсор ---- */
 @keyframes title-breathe {
   0%, 100% { text-shadow: 0 0 7px var(--term-glow); }
-  50%      { text-shadow: 0 0 12px var(--term-glow), 0 0 20px rgba(70, 240, 138, 0.25); }
+  50%      { text-shadow: 0 0 12px var(--term-glow), 0 0 20px rgba(var(--term-rgb), 0.25); }
 }
 
 @keyframes prompt-blink {
@@ -1529,8 +1545,8 @@ textarea:focus {
 
 /* ---- FAB пульсирует фосфором ---- */
 @keyframes fab-pulse {
-  0%, 100% { box-shadow: 0 0 16px var(--term-glow), inset 0 0 12px rgba(70, 240, 138, 0.12); }
-  50%      { box-shadow: 0 0 28px rgba(70, 240, 138, 0.62), inset 0 0 16px rgba(70, 240, 138, 0.2); }
+  0%, 100% { box-shadow: 0 0 16px var(--term-glow), inset 0 0 12px rgba(var(--term-rgb), 0.12); }
+  50%      { box-shadow: 0 0 28px rgba(var(--term-rgb), 0.62), inset 0 0 16px rgba(var(--term-rgb), 0.2); }
 }
 
 .terminal-fab {
@@ -1559,10 +1575,10 @@ textarea:focus {
 .bg-gray-50,
 .bg-gray-50\/50,
 .bg-gray-100 { background-color: var(--term-panel-2); }
-.bg-gray-800 { background-color: #02110a; }
+.bg-gray-800 { background-color: var(--term-deep); }
 .bg-green-50,
-.bg-green-50\/50 { background-color: rgba(70, 240, 138, 0.10); }
-.bg-green-100 { background-color: rgba(70, 240, 138, 0.18); }
+.bg-green-50\/50 { background-color: rgba(var(--term-rgb), 0.10); }
+.bg-green-100 { background-color: rgba(var(--term-rgb), 0.18); }
 
 /* ---- Текст ---- */
 .text-gray-900,
@@ -1576,7 +1592,19 @@ textarea:focus {
 .text-green-600,
 .text-green-700,
 .text-emerald-300,
+.text-emerald-300\/90,
 .text-emerald-300\/95 { color: var(--term-green); }
+/* 3D-превью тела: emerald-классы → цвет палитры */
+.border-emerald-500\/20 { border-color: var(--term-line); }
+.border-emerald-400\/50,
+.border-emerald-400\/60 { border-color: var(--term-line-strong); }
+.bg-emerald-600\/90 { background-color: rgba(var(--term-rgb), 0.85); }
+.hover\:bg-emerald-500\/90:hover { background-color: var(--term-hover); }
+.text-emerald-950 { color: var(--term-bg); }
+/* Главная карточка статистики: зелёный градиент → градиент палитры */
+.from-\[\#6af7a3\] { --tw-gradient-from: var(--term-hover); }
+.to-\[\#2fbf6c\] { --tw-gradient-to: var(--term-dim-hover); }
+.text-\[\#05100a\] { color: var(--term-bg); }
 .text-blue-600 { color: var(--term-green); }
 .text-red-600,
 .text-red-500 { color: var(--term-red); }
@@ -1593,7 +1621,7 @@ textarea:focus {
 .shadow-sm,
 .shadow-md,
 .shadow-lg,
-.shadow-2xl { box-shadow: 0 0 0 1px var(--term-line), 0 0 16px rgba(70, 240, 138, 0.07); }
+.shadow-2xl { box-shadow: 0 0 0 1px var(--term-line), 0 0 16px rgba(var(--term-rgb), 0.07); }
 
 /* ---- Залитые кнопки → фосфор с тёмным текстом ---- */
 .bg-green-600,
@@ -1609,11 +1637,11 @@ textarea:focus {
 
 /* ---- Hover-состояния ---- */
 .hover\:bg-green-600:hover,
-.hover\:bg-green-700:hover { background-color: #6effa8; color: var(--term-bg); }
+.hover\:bg-green-700:hover { background-color: var(--term-hover); color: var(--term-bg); }
 .hover\:bg-gray-50:hover,
 .hover\:bg-gray-100:hover { background-color: var(--term-panel-2); }
 .hover\:bg-green-50:hover,
-.hover\:bg-green-100:hover { background-color: rgba(70, 240, 138, 0.16); }
+.hover\:bg-green-100:hover { background-color: rgba(var(--term-rgb), 0.16); }
 .hover\:border-gray-300:hover,
 .hover\:border-gray-400:hover { border-color: var(--term-line-strong); }
 .hover\:text-gray-700:hover,
@@ -1647,7 +1675,7 @@ select:not([multiple]):not([size]) {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%2346f08a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-image: var(--term-chevron);
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 16px 16px;
@@ -1655,7 +1683,7 @@ select:not([multiple]):not([size]) {
 }
 
 select:not([multiple]):not([size]):hover {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23c9ffe1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-image: var(--term-chevron-hover);
 }
 
 /* Призрачный селект в шапке — стрелка ближе к тексту, без большого паддинга */
@@ -1664,7 +1692,7 @@ select:not([multiple]):not([size]):hover {
   padding-right: 1.4rem !important;
 }
 input[type='date']::-webkit-calendar-picker-indicator {
-  filter: invert(64%) sepia(60%) saturate(560%) hue-rotate(85deg) brightness(105%);
+  filter: invert(64%) sepia(60%) saturate(560%) hue-rotate(var(--term-icon-hue)) brightness(105%);
   cursor: pointer;
 }
 
@@ -1672,11 +1700,11 @@ input[type='date']::-webkit-calendar-picker-indicator {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--term-bg); }
 ::-webkit-scrollbar-thumb {
-  background: rgba(70, 240, 138, 0.22);
+  background: rgba(var(--term-rgb), 0.22);
   border: 1px solid var(--term-line);
   border-radius: 2px;
 }
-::-webkit-scrollbar-thumb:hover { background: rgba(70, 240, 138, 0.4); }
+::-webkit-scrollbar-thumb:hover { background: rgba(var(--term-rgb), 0.4); }
 ::selection { background: var(--term-green); color: var(--term-bg); }
 
 /* ---- Pip-Boy типографика ---- */
@@ -1722,7 +1750,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   text-transform: uppercase;
   border: 1px solid var(--term-line-strong);
   color: var(--term-green);
-  background: rgba(70, 240, 138, 0.06);
+  background: rgba(var(--term-rgb), 0.06);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1733,7 +1761,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .term-tag--strength {
   color: var(--term-bright);
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.14);
+  background: rgba(var(--term-rgb), 0.14);
 }
 
 .term-tag--cardio {
@@ -1801,15 +1829,15 @@ input[type='date']::-webkit-calendar-picker-indicator {
 }
 
 .mini-heatmap-cell:hover {
-  outline: 1px solid rgba(182, 255, 207, 0.6);
+  outline: 1px solid rgba(var(--term-bright-rgb), 0.6);
 }
 
 /* Выбранный день — его тренировки открыты в панели «Моё состояние» */
 .mini-heatmap-cell--selected,
 .mini-heatmap-cell--selected:hover {
-  outline: 2px solid #b6ffcf;
+  outline: 2px solid var(--term-bright);
   outline-offset: 1px;
-  box-shadow: 0 0 8px rgba(70, 240, 138, 0.7);
+  box-shadow: 0 0 8px rgba(var(--term-rgb), 0.7);
   position: relative;
   z-index: 1;
 }
@@ -1907,7 +1935,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   background: var(--term-panel);
   border: 1px solid var(--term-line-strong);
   border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--term-line), 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(70, 240, 138, 0.1);
+  box-shadow: 0 0 0 1px var(--term-line), 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(var(--term-rgb), 0.1);
 }
 
 .exercise-picker-item {
@@ -1992,7 +2020,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
 /* ---- Шапка как панель терминала ---- */
 header.fixed {
   border-bottom: 1px solid var(--term-line-strong);
-  box-shadow: 0 0 14px rgba(70, 240, 138, 0.12);
+  box-shadow: 0 0 14px rgba(var(--term-rgb), 0.12);
 }
 
 /* ---- Кнопки в стиле терминала: капс ---- */
@@ -2024,7 +2052,7 @@ header.fixed {
   font-weight: 700;
   letter-spacing: 0.08em;
   cursor: pointer;
-  box-shadow: 0 0 16px var(--term-glow), inset 0 0 12px rgba(70, 240, 138, 0.12);
+  box-shadow: 0 0 16px var(--term-glow), inset 0 0 12px rgba(var(--term-rgb), 0.12);
   text-shadow: 0 0 6px var(--term-glow);
 }
 
@@ -2055,7 +2083,7 @@ header.fixed {
     width: 100%;
     min-height: 3.25rem;
     z-index: 5;
-    box-shadow: 0 -8px 20px rgba(5, 16, 10, 0.95), 0 0 12px var(--term-glow);
+    box-shadow: 0 -8px 20px rgba(var(--term-bg-rgb), 0.95), 0 0 12px var(--term-glow);
   }
 
   /* 16px в полях: крупнее тач-цели и нет автозума iOS */
@@ -2097,7 +2125,7 @@ header.fixed {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 0 14px var(--term-glow), inset 0 0 10px rgba(70, 240, 138, 0.1);
+  box-shadow: 0 0 14px var(--term-glow), inset 0 0 10px rgba(var(--term-rgb), 0.1);
   text-shadow: 0 0 6px var(--term-glow);
 }
 .op-toggle:active { transform: scale(0.97); }
@@ -2120,7 +2148,7 @@ header.fixed {
   background-image: linear-gradient(transparent 50%, rgba(10, 15, 8, 0.18) 50%);
   background-size: 100% 4px;
   border-left: 1px solid var(--term-line-strong);
-  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5), 0 0 24px rgba(70, 240, 138, 0.08);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5), 0 0 24px rgba(var(--term-rgb), 0.08);
   animation: op-panel-in 0.18s ease-out;
 }
 @media (min-width: 1024px) {
@@ -2219,8 +2247,8 @@ header.fixed {
   border: 1px solid var(--term-line-strong);
   border-left: 3px solid var(--term-green);
   border-radius: 4px;
-  background: rgba(70, 240, 138, 0.06);
-  box-shadow: inset 0 0 14px rgba(70, 240, 138, 0.05);
+  background: rgba(var(--term-rgb), 0.06);
+  box-shadow: inset 0 0 14px rgba(var(--term-rgb), 0.05);
 }
 .op-card--update { border-left-color: var(--term-amber); }
 .op-card__label {
@@ -2416,12 +2444,12 @@ header.fixed {
 }
 
 .yf-bezel {
-  fill: #03100a;
+  fill: var(--term-deep);
   stroke: var(--term-line-strong);
   stroke-width: 2;
 }
 .yf-screen {
-  fill: #0a1f13;
+  fill: var(--term-panel);
   stroke: var(--term-line);
   stroke-width: 1;
 }
@@ -2705,7 +2733,7 @@ header.fixed {
   background-size: 100% 4px;
   border: 1px solid var(--term-line-strong);
   border-radius: 0.75rem;
-  box-shadow: 0 0 28px rgba(70, 240, 138, 0.16), 0 16px 48px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 28px rgba(var(--term-rgb), 0.16), 0 16px 48px rgba(0, 0, 0, 0.6);
 }
 .op-modal__body {
   display: flex;
@@ -2827,10 +2855,10 @@ header.fixed {
    экрана (как у лица на экране-встрече). Отдельная коробка вокруг лица здесь лишняя. */
 .op-dock__face {
   padding: 0.55rem;
-  background-color: #03100a;
+  background-color: var(--term-deep);
   border: 3px solid var(--term-line-strong);
   border-radius: 1.4rem;
-  box-shadow: 0 0 16px rgba(70, 240, 138, 0.1);
+  box-shadow: 0 0 16px rgba(var(--term-rgb), 0.1);
 }
 .op-dock__screen {
   position: relative;
@@ -2839,7 +2867,7 @@ header.fixed {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: #0a1f13;
+  background-color: var(--term-panel);
   border: 1px solid var(--term-line);
   border-radius: 0.9rem;
 }
@@ -3027,7 +3055,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   height: 6px;
   border: 1px solid var(--term-line);
   border-radius: 3px;
-  background: rgba(70, 240, 138, 0.05);
+  background: rgba(var(--term-rgb), 0.05);
   overflow: hidden;
 }
 .prog-bar__fill {
@@ -3193,7 +3221,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   right: 0;
   bottom: 0;
   height: 3px;
-  background: rgba(70, 240, 138, 0.08);
+  background: rgba(var(--term-rgb), 0.08);
 }
 .prog-tile__bar > span {
   display: block;
@@ -3204,8 +3232,8 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 
 .prog-tile--done {
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.13);
-  box-shadow: 0 0 12px rgba(70, 240, 138, 0.16), inset 0 0 14px rgba(70, 240, 138, 0.06);
+  background: rgba(var(--term-rgb), 0.13);
+  box-shadow: 0 0 12px rgba(var(--term-rgb), 0.16), inset 0 0 14px rgba(var(--term-rgb), 0.06);
 }
 .prog-tile--done .prog-tile__mark {
   border-color: var(--term-green);
@@ -3251,7 +3279,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 .subst-tag--vitamin {
   color: var(--term-bright);
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.14);
+  background: rgba(var(--term-rgb), 0.14);
 }
 .subst-tag--supplement {
   color: var(--term-amber);
@@ -3349,7 +3377,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 .subst-week__day--part .subst-week__stat { color: var(--term-amber); }
 .subst-week__day--full {
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.13);
+  background: rgba(var(--term-rgb), 0.13);
 }
 .subst-week__day--full .subst-week__stat { color: var(--term-green); }
 .subst-week__day--today .subst-week__dow { color: var(--term-bright); }
@@ -3423,10 +3451,10 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .subst-check--taken {
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.13);
-  box-shadow: 0 0 12px rgba(70, 240, 138, 0.16), inset 0 0 14px rgba(70, 240, 138, 0.06);
+  background: rgba(var(--term-rgb), 0.13);
+  box-shadow: 0 0 12px rgba(var(--term-rgb), 0.16), inset 0 0 14px rgba(var(--term-rgb), 0.06);
 }
-.subst-check--taken:hover { background: rgba(70, 240, 138, 0.18); }
+.subst-check--taken:hover { background: rgba(var(--term-rgb), 0.18); }
 .subst-check--taken .subst-check__mark {
   border-color: var(--term-green);
   background: var(--term-green);
@@ -3456,7 +3484,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .subst-chip--on {
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.14);
+  background: rgba(var(--term-rgb), 0.14);
   color: var(--term-bright);
 }
 
@@ -3491,7 +3519,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .subst-scan:hover {
   border-color: var(--term-green);
-  background: rgba(70, 240, 138, 0.08);
+  background: rgba(var(--term-rgb), 0.08);
 }
 .subst-scan__title {
   display: block;
@@ -3630,7 +3658,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .prog-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 0 1px var(--term-line-strong), 0 0 22px rgba(70, 240, 138, 0.14);
+  box-shadow: 0 0 0 1px var(--term-line-strong), 0 0 22px rgba(var(--term-rgb), 0.14);
 }
 .prog-card:focus-visible,
 .prog-back:focus-visible {
@@ -3669,12 +3697,12 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
 }
 .op-msg--assistant .op-line {
   border-bottom-left-radius: 2px;
-  background: rgba(70, 240, 138, 0.05);
+  background: rgba(var(--term-rgb), 0.05);
 }
 .op-msg--user .op-line {
   border-bottom-right-radius: 2px;
   border-color: var(--term-line-strong);
-  background: rgba(70, 240, 138, 0.11);
+  background: rgba(var(--term-rgb), 0.11);
 }
 .op-msg--assistant .op-line::before,
 .op-msg--user .op-line::before { content: none; }
@@ -3688,7 +3716,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   border-radius: 50%;
   font-size: 1.05rem;
   line-height: 1;
-  background: rgba(70, 240, 138, 0.06);
+  background: rgba(var(--term-rgb), 0.06);
 }
 .op-msg.is-playing .op-msg__mood { box-shadow: 0 0 10px var(--term-glow); }
 .op-msg--assistant .op-msg__time,
@@ -3772,8 +3800,8 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   gap: 0.3rem;
 }
 .char-stat {
-  --stat-color: var(--term-green);
-  --stat-glow: var(--term-glow);
+  --stat-color: var(--stat-str);
+  --stat-glow: var(--stat-str-glow);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -3825,7 +3853,7 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
   min-width: 2rem;
   height: 4px;
   border-radius: 2px;
-  background: rgba(70, 240, 138, 0.08);
+  background: rgba(var(--term-rgb), 0.08);
   overflow: hidden;
 }
 .char-stat__bar > span {

@@ -4,7 +4,9 @@ import { useTerminalDataChanged } from '@/lib/terminal-events'
 
 import React, { useEffect, useState, useCallback } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { LogOut, Menu, X } from 'lucide-react'
+import { LogOut, Menu, Settings, X } from 'lucide-react'
+import UiSettingsPanel from './UiSettingsPanel'
+import { syncThemeColorMeta } from '@/lib/ui-settings'
 
 const MONTH_NAMES = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
 
@@ -29,6 +31,7 @@ export default function Header() {
   const searchParams = useSearchParams()
   const [stats, setStats] = useState<HeaderStats | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // Инкремент = перезапросить сводку (после записей ассистента)
   const [statsVersion, setStatsVersion] = useState(0)
 
@@ -56,6 +59,11 @@ export default function Header() {
   }, [statsMonth, statsYear, statsVersion])
 
   useTerminalDataChanged(() => setStatsVersion((v) => v + 1))
+
+  // Цвет окна/статус-бара — под палитру, выбранную на этом устройстве
+  useEffect(() => {
+    syncThemeColorMeta()
+  }, [])
 
   // Закрываем мобильное меню при переходе на другую страницу
   useEffect(() => {
@@ -96,7 +104,7 @@ export default function Header() {
   }
 
   const navBtn =
-    'px-5 py-2 bg-transparent border border-gray-200 rounded-md text-sm font-medium uppercase tracking-wider text-gray-600 cursor-pointer transition-all duration-200 hover:bg-gray-50 hover:border-gray-300'
+    'px-3 xl:px-5 py-2 bg-transparent border border-gray-200 rounded-md text-sm font-medium uppercase tracking-wider text-gray-600 cursor-pointer transition-all duration-200 hover:bg-gray-50 hover:border-gray-300'
   const navBtnMobile =
     'w-full text-left px-4 py-3 bg-transparent border border-gray-200 rounded-md text-[15px] font-medium uppercase tracking-wider text-gray-700 cursor-pointer transition-all duration-200 hover:bg-gray-50 hover:border-gray-300'
   const navBtnActive =
@@ -134,7 +142,17 @@ export default function Header() {
           </span>
         </div>
         <div className={block}>
-          <span className="text-[11px] text-gray-500 font-medium">Текущий вес:</span>
+          {/* На узком десктопе (lg) подпись короче — иначе значение не влезает рядом с кнопками */}
+          <span className="text-[11px] text-gray-500 font-medium">
+            {inline ? (
+              <>
+                <span className="xl:hidden">Вес:</span>
+                <span className="hidden xl:inline">Текущий вес:</span>
+              </>
+            ) : (
+              'Текущий вес:'
+            )}
+          </span>
           <span className="text-[15px] font-bold text-gray-800">
             {stats.currentWeight != null ? stats.currentWeight : '—'}
             {' кг'}
@@ -211,8 +229,16 @@ export default function Header() {
           )}
         </div>
 
-        {/* Правая часть: выход */}
-        <div className="flex gap-3 shrink-0">
+        {/* Правая часть: настройки интерфейса (десктоп; на мобиле — в меню) + выход */}
+        <div className="flex gap-2 shrink-0">
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="hidden lg:block p-2 rounded border border-gray-300 bg-transparent text-gray-600 cursor-pointer transition-all duration-200 hover:bg-gray-100 hover:border-gray-400"
+            title="Настройки интерфейса"
+            aria-label="Настройки интерфейса"
+          >
+            <Settings className="w-5 h-5" strokeWidth={2} />
+          </button>
           <button
             onClick={handleLogout}
             className="p-2 rounded border border-gray-300 bg-transparent text-gray-600 cursor-pointer transition-all duration-200 hover:bg-gray-100 hover:border-gray-400"
@@ -249,6 +275,18 @@ export default function Header() {
                 </button>
               ))}
             </nav>
+            <div className="px-4 pb-4">
+              <button
+                onClick={() => {
+                  setMenuOpen(false)
+                  setSettingsOpen(true)
+                }}
+                className={`${navBtnMobile} flex items-center gap-3`}
+              >
+                <Settings className="w-5 h-5 shrink-0" strokeWidth={2} />
+                Настройки интерфейса
+              </button>
+            </div>
             {stats && (
               <div className="p-4 border-t border-gray-100">
                 <div className="mb-3 text-[11px] tracking-[0.25em] text-gray-500">
@@ -260,6 +298,7 @@ export default function Header() {
           </div>
         </>
       )}
+      {settingsOpen && <UiSettingsPanel onClose={() => setSettingsOpen(false)} />}
     </header>
   )
 }

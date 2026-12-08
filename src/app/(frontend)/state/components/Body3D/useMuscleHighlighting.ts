@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Group } from 'three'
+import { useUiSettings } from '@/lib/use-ui-settings'
+
+/** Родной цвет модели — основной фосфор палитры по умолчанию */
+const PIPBOY_GREEN = '#46f08a'
 
 type VertexCoord = [number, number, number]
 
@@ -33,6 +37,9 @@ export function useMuscleHighlighting(
   const [isColoring, setIsColoring] = useState(false)
   const [isColored, setIsColored] = useState(false)
   const originalColorsRef = useRef<Float32Array | null>(null)
+  // Базовый цвет модели под текущую палитру (оригинал — зелёный фосфор Пип-боя)
+  const baseColorsRef = useRef<Float32Array | null>(null)
+  const { theme } = useUiSettings()
 
   const toggleColor = () => {
     setIsColoring(true)
@@ -74,8 +81,35 @@ export function useMuscleHighlighting(
     }
   }, [model])
 
+  // Палитра терминала: сдвигаем тон вершин с зелёного на цвет палитры
+  // (насыщенность и светлота — как в оригинале). Подсветка мышц остаётся красной.
+  useEffect(() => {
+    const original = originalColorsRef.current
+    if (!model || !original) return
+    const hsl = { h: 0, s: 0, l: 0 }
+    const hueOf = (css: string) => new THREE.Color(css).getHSL(hsl).h
+    const main = getComputedStyle(document.documentElement).getPropertyValue('--term-green').trim()
+    const shift = main ? hueOf(main) - hueOf(PIPBOY_GREEN) : 0
+    if (Math.abs(shift) < 0.005) {
+      baseColorsRef.current = null
+    } else {
+      const tinted = new Float32Array(original.length)
+      const c = new THREE.Color()
+      for (let i = 0; i < original.length; i += 3) {
+        c.setRGB(original[i], original[i + 1], original[i + 2]).getHSL(hsl)
+        c.setHSL((((hsl.h + shift) % 1) + 1) % 1, hsl.s, hsl.l)
+        tinted[i] = c.r
+        tinted[i + 1] = c.g
+        tinted[i + 2] = c.b
+      }
+      baseColorsRef.current = tinted
+    }
+    setIsColoring(true)
+  }, [model, theme])
+
   useEffect(() => {
     if (model && isColoring && originalColorsRef.current) {
+      const base = baseColorsRef.current ?? originalColorsRef.current
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           model.traverse((child) => {
@@ -95,9 +129,9 @@ export function useMuscleHighlighting(
                   colors[i * 3 + 1] = 0
                   colors[i * 3 + 2] = 0
                 } else {
-                  colors[i * 3] = originalColorsRef.current![i * 3]
-                  colors[i * 3 + 1] = originalColorsRef.current![i * 3 + 1]
-                  colors[i * 3 + 2] = originalColorsRef.current![i * 3 + 2]
+                  colors[i * 3] = base[i * 3]
+                  colors[i * 3 + 1] = base[i * 3 + 1]
+                  colors[i * 3 + 2] = base[i * 3 + 2]
                 }
               }
 

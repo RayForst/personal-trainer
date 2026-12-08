@@ -1,0 +1,274 @@
+/* ============================================================
+   Палитры терминала. По умолчанию (без data-theme) — зелёный Пип-бой
+   из :root в styles.css. Здесь переопределяются только базовые токены;
+   линии, свечение и все rgba(var(--term-rgb), …) подхватываются сами.
+   Смысловые цвета (--term-red, --term-amber, тепловая сетка, характеристики
+   персонажа) палитрой НЕ меняются. Список палитр — src/lib/ui-settings.ts.
+   ============================================================ */
+
+/* Нетраннер — холодный синий неон */
+html[data-theme='netrunner'] {
+  --term-rgb: 77, 184, 255;
+  --term-bright-rgb: 212, 238, 255;
+  --term-bg-rgb: 4, 11, 20;
+  --term-bg: #040b14;
+  --term-panel: #08141f;
+  --term-panel-2: #0c1d2e;
+  --term-deep: #030810;
+  --term-screen: #0f1a26;
+  --term-green: #4db8ff;
+  --term-bright: #d4eeff;
+  --term-dim: #3d8fd1;
+  --term-hover: #85d0ff;
+  --term-dim-hover: #5aa8e6;
+  --term-icon-hue: 166deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%234db8ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23d4eeff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* Неон — розовая вывеска */
+html[data-theme='neon'] {
+  --term-rgb: 255, 95, 210;
+  --term-bright-rgb: 255, 217, 244;
+  --term-bg-rgb: 18, 5, 18;
+  --term-bg: #120512;
+  --term-panel: #1c0a1b;
+  --term-panel-2: #2a0f27;
+  --term-deep: #0d030d;
+  --term-screen: #1f1220;
+  --term-green: #ff5fd2;
+  --term-bright: #ffd9f4;
+  --term-dim: #d45fb3;
+  --term-hover: #ff8fe0;
+  --term-dim-hover: #e67ac8;
+  --term-icon-hue: 279deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23ff5fd2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23ffd9f4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* Тревога — аварийный красный */
+html[data-theme='alarm'] {
+  --term-rgb: 255, 92, 108;
+  --term-bright-rgb: 255, 214, 217;
+  --term-bg-rgb: 18, 5, 6;
+  --term-bg: #120506;
+  --term-panel: #1d090b;
+  --term-panel-2: #2b0d10;
+  --term-deep: #0d0304;
+  --term-screen: #201214;
+  --term-green: #ff5c6c;
+  --term-bright: #ffd6d9;
+  --term-dim: #dd5c6b;
+  --term-hover: #ff8590;
+  --term-dim-hover: #ea7783;
+  --term-icon-hue: 316deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23ff5c6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23ffd6d9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* Янтарь — монохромный янтарный монитор */
+html[data-theme='amber'] {
+  --term-rgb: 255, 176, 0;
+  --term-bright-rgb: 255, 233, 184;
+  --term-bg-rgb: 16, 11, 2;
+  --term-bg: #100b02;
+  --term-panel: #1a1205;
+  --term-panel-2: #261a08;
+  --term-deep: #0b0801;
+  --term-screen: #1e180d;
+  --term-green: #ffb000;
+  --term-bright: #ffe9b8;
+  --term-dim: #b8862a;
+  --term-hover: #ffc640;
+  --term-dim-hover: #d19c38;
+  --term-icon-hue: 3deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23ffb000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23ffe9b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* Ультрафиолет */
+html[data-theme='uv'] {
+  --term-rgb: 167, 139, 255;
+  --term-bright-rgb: 230, 220, 255;
+  --term-bg-rgb: 10, 7, 20;
+  --term-bg: #0a0714;
+  --term-panel: #120d21;
+  --term-panel-2: #1a1330;
+  --term-deep: #07050f;
+  --term-screen: #161226;
+  --term-green: #a78bff;
+  --term-bright: #e6dcff;
+  --term-dim: #8f78e6;
+  --term-hover: #c0abff;
+  --term-dim-hover: #a591f0;
+  --term-icon-hue: 216deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23a78bff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23e6dcff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* Аква 2027 — PANTONE 14-4812 Aqua Splash, цвет 2027 года (≈ #85CED1) */
+html[data-theme='aqua'] {
+  --term-rgb: 133, 206, 209;
+  --term-bright-rgb: 223, 246, 247;
+  --term-bg-rgb: 4, 16, 18;
+  --term-bg: #041012;
+  --term-panel: #08191c;
+  --term-panel-2: #0c2428;
+  --term-deep: #030c0e;
+  --term-screen: #101d1f;
+  --term-green: #85ced1;
+  --term-bright: #dff6f7;
+  --term-dim: #4f9396;
+  --term-hover: #a6e2e4;
+  --term-dim-hover: #66adb0;
+  --term-icon-hue: 144deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%2385ced1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23dff6f7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* Найт-Сити — кислотный жёлтый */
+html[data-theme='nightcity'] {
+  --term-rgb: 252, 238, 10;
+  --term-bright-rgb: 255, 251, 184;
+  --term-bg-rgb: 13, 12, 2;
+  --term-bg: #0d0c02;
+  --term-panel: #171504;
+  --term-panel-2: #211e06;
+  --term-deep: #090801;
+  --term-screen: #1c1a0c;
+  --term-green: #fcee0a;
+  --term-bright: #fffbb8;
+  --term-dim: #aea516;
+  --term-hover: #fff45c;
+  --term-dim-hover: #c7bd22;
+  --term-icon-hue: 19deg;
+  --term-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23fcee0a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --term-chevron-hover: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23fffbb8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* ============================================================
+   Шрифты. Переменные --font-* объявляет next/font (src/lib/ui-fonts.ts)
+   на <html>; файл шрифта браузер качает только для выбранного семейства.
+   По умолчанию — Share Tech Mono (латиница) + системный моноширинный (кириллица).
+   ============================================================ */
+:root {
+  --term-mono-fallback: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+  --term-font: var(--font-share-tech), var(--term-mono-fallback);
+}
+html[data-font='jetbrains'] { --term-font: var(--font-jetbrains), var(--term-mono-fallback); --term-tracking: 0; }
+html[data-font='plex'] { --term-font: var(--font-plex), var(--term-mono-fallback); --term-tracking: 0; }
+html[data-font='ptmono'] { --term-font: var(--font-ptmono), var(--term-mono-fallback); --term-tracking: 0; }
+html[data-font='pixel'] { --term-font: var(--font-pixel), var(--term-mono-fallback); --term-tracking: 0; }
+/* У Handjet мелкие строчные — выравниваем видимый размер по x-высоте */
+html[data-font='matrix'] { --term-font: var(--font-matrix), var(--term-mono-fallback); --term-tracking: 0.05em; }
+html[data-font='matrix'] body { font-size-adjust: 0.5; }
+html[data-font='tektur'] { --term-font: var(--font-tektur), var(--term-mono-fallback); --term-tracking: 0.02em; }
+html[data-font='exo'] { --term-font: var(--font-exo), system-ui, sans-serif; --term-tracking: 0.02em; }
+html[data-font='jura'] { --term-font: var(--font-jura), system-ui, sans-serif; --term-tracking: 0.03em; }
+
+/* ============================================================
+   Панель «Настройки интерфейса» (шестерёнка в шапке)
+   ============================================================ */
+.ui-settings { width: min(560px, 100%); }
+.ui-settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.ui-settings__label {
+  margin-bottom: 0.5rem;
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--term-dim);
+}
+.ui-settings__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 0.5rem;
+}
+.ui-settings__opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  color: var(--term-green);
+  background: transparent;
+  border: 1px solid var(--term-line);
+  border-radius: 0.4rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.ui-settings__opt:hover {
+  background: var(--term-panel-2);
+  border-color: var(--term-line-strong);
+}
+.ui-settings__opt--active,
+.ui-settings__opt--active:hover {
+  border-color: var(--term-green);
+  background: rgba(var(--term-rgb), 0.13);
+  box-shadow: 0 0 12px rgba(var(--term-rgb), 0.16), inset 0 0 14px rgba(var(--term-rgb), 0.06);
+}
+.ui-settings__name {
+  max-width: 100%;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--term-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-settings__hint {
+  max-width: 100%;
+  font-size: 0.75rem;
+  color: var(--term-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-settings__sample {
+  max-width: 100%;
+  font-size: 0.8125rem;
+  color: var(--term-green);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Образец палитры: её фон экрана + полоса основного цвета */
+.ui-settings__swatch {
+  width: 100%;
+  height: 1.4rem;
+  margin-bottom: 0.3rem;
+  border-radius: 0.2rem;
+  border: 1px solid var(--opt-main);
+  background: linear-gradient(90deg, var(--opt-main) 0 38%, var(--opt-bg) 38% 100%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--opt-main) 35%, transparent);
+}
+.ui-settings__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--term-line);
+  font-size: 0.75rem;
+  color: var(--term-dim);
+}
+.ui-settings__reset {
+  padding: 0.35rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--term-green);
+  background: transparent;
+  border: 1px solid var(--term-line-strong);
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.ui-settings__reset:hover:not(:disabled) { background: var(--term-panel-2); }
+.ui-settings__reset:disabled { opacity: 0.4; cursor: default; }
