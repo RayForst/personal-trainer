@@ -965,6 +965,32 @@ body {
   letter-spacing: 0.08em;
 }
 
+/* Во что упражнение дало опыт — цвета те же, что у характеристик (.char-stat) */
+.exercise-stat {
+  --stat-color: var(--term-green);
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--stat-color);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: help;
+}
+.exercise-stat > b {
+  padding: 0.05rem 0.3rem;
+  border-radius: 2px;
+  background: var(--stat-color);
+  color: var(--term-bg);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+}
+.exercise-stat--end { --stat-color: var(--term-amber); }
+.exercise-stat--agi { --stat-color: #9be7ff; }
+.exercise-stat--hp { --stat-color: #d9b8ff; }
+
 /* Цветная кромка слева: прогресс / рекорд видно, даже не читая цифры */
 .workout-card .exercises .exercise--up {
   border-left-color: var(--term-green);

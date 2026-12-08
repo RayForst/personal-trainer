@@ -26,7 +26,8 @@ import {
 import { confirmAction } from '@/app/(frontend)/components/ConfirmDialog'
 import ExercisePicker from '@/app/(frontend)/components/ExercisePicker'
 import CopyWorkoutModal from './CopyWorkoutModal'
-import type { SessionTrend } from '@/lib/buffs'
+import { BUFF_STAT_LABEL, type SessionTrend } from '@/lib/buffs'
+import { exerciseXp } from '@/lib/character'
 
 interface EditableWorkoutCardProps {
   workout: Workout
@@ -918,11 +919,20 @@ export default function EditableWorkoutCard({
               {(editedWorkout.exercises || []).map((exercise, exerciseIndex) => {
                 const tonnage = calculateExerciseTonnage(exercise)
                 const trend = trends?.get(exerciseGroupKey(exercise))
+                const earned = exerciseXp(exercise)
                 return (
                   <div
                     key={exerciseIndex}
                     className={`exercise ${trend ? `exercise--${trend.status}` : ''} ${trend?.isRecord ? 'exercise--record' : ''}`}
                   >
+                    {earned && (
+                      <span
+                        className={`exercise-stat exercise-stat--${earned.stat}`}
+                        title={`${BUFF_STAT_LABEL[earned.stat].full}: +${earned.xp} опыта`}
+                      >
+                        <b>{BUFF_STAT_LABEL[earned.stat].short}</b>+{earned.xp}
+                      </span>
+                    )}
                     <h3>{displayExerciseName(exercise)}</h3>
                     <div className="sets-compact">
                       {(exercise.sets || []).map((set, setIndex) => {

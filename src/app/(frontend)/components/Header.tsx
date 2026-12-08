@@ -108,15 +108,20 @@ export default function Header() {
   const activeNav = NAV_ITEMS.find((item) => isActive(item.path))
 
   // Блоки статистики — переиспользуются в десктопной шапке и в мобильном меню.
-  const renderStatBlocks = () => {
+  // inline: «подпись значение» в одну строку (десктопная шапка), иначе столбиком.
+  const renderStatBlocks = (inline = false) => {
     if (!stats) return null
+    const block = inline
+      ? 'flex items-baseline gap-1.5 whitespace-nowrap'
+      : 'flex flex-col items-center gap-0.5'
     return (
       <>
-        <div className="flex flex-col items-center gap-0.5">
+        <div className={block}>
           <span className="text-[11px] text-gray-500 font-medium">Тренировок:</span>
           <span className="text-[15px] font-bold text-gray-800">{stats.workoutsCount}</span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
+        {/* В строке шапки на узком десктопе не помещается — показываем с xl */}
+        <div className={inline ? `hidden xl:flex ${block.replace('flex ', '')}` : block}>
           <span className="text-[11px] text-gray-500 font-medium">Последняя тренировка:</span>
           <span className="text-[15px] font-bold text-gray-800">
             {stats.daysSinceLastWorkout === null
@@ -128,7 +133,7 @@ export default function Header() {
                   : `${stats.daysSinceLastWorkout} дн. назад`}
           </span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
+        <div className={block}>
           <span className="text-[11px] text-gray-500 font-medium">Текущий вес:</span>
           <span className="text-[15px] font-bold text-gray-800">
             {stats.currentWeight != null ? stats.currentWeight : '—'}
@@ -171,8 +176,9 @@ export default function Header() {
           </nav>
         </div>
 
-        {/* Центр: выбор месяца/года (всегда) + статистика (десктоп) */}
-        <div className="flex items-center gap-3 lg:gap-6 flex-1 justify-center flex-wrap min-w-0">
+        {/* Выбор месяца/года (всегда) + статистика (десктоп): на мобиле по центру,
+            на десктопе прижато вправо, к кнопке выхода */}
+        <div className="flex items-center gap-3 lg:gap-6 flex-1 justify-center lg:justify-end min-w-0">
           <div className="flex items-center shrink-0">
             {/* Один скромный селект «Июл 2026» вместо двух с рамками */}
             <select
@@ -199,8 +205,8 @@ export default function Header() {
             </select>
           </div>
           {stats && (
-            <div className="hidden lg:flex items-center gap-5 flex-wrap max-h-[var(--header-height)] overflow-hidden">
-              {renderStatBlocks()}
+            <div className="hidden lg:flex items-center gap-5 min-w-0 overflow-hidden">
+              {renderStatBlocks(true)}
             </div>
           )}
         </div>

@@ -40,6 +40,16 @@ export function levelForXp(xp: number): number {
   return Math.max(1, Math.floor((1 + Math.sqrt(1 + (4 * xp) / 50)) / 2))
 }
 
+type WorkoutExercise = NonNullable<Workout['exercises']>[number]
+
+/** Во что и сколько опыта даёт одна запись упражнения; null — тип не распознан или пусто */
+export function exerciseXp(ex: WorkoutExercise): { stat: BuffStat; xp: number } | null {
+  if (!isExerciseType(ex.exerciseType)) return null
+  const sets = (ex.sets || []).filter((s) => s.reps || s.duration || s.distance).length
+  if (sets === 0) return null
+  return { stat: STAT_BY_TYPE[ex.exerciseType], xp: sets * XP_PER_SET }
+}
+
 const dayOf = (date: string) => new Date(date).toISOString().split('T')[0]
 
 /** Характеристики на конец дня `date` (YYYY-MM-DD) и прирост за этот день */
@@ -52,11 +62,10 @@ export function computeCharacter(workouts: Workout[], date: string): StatLevel[]
     const day = dayOf(w.date)
     if (day > date) continue
     for (const ex of w.exercises || []) {
-      if (!isExerciseType(ex.exerciseType)) continue
-      const stat = STAT_BY_TYPE[ex.exerciseType]
-      const sets = (ex.sets || []).filter((s) => s.reps || s.duration || s.distance).length
-      total[stat] += sets * XP_PER_SET
-      if (day === date) gained[stat] += sets * XP_PER_SET
+      const earned = exerciseXp(ex)
+      if (!earned) continue
+      total[earned.stat] += earned.xp
+      if (day === date) gained[earned.stat] += earned.xp
     }
   }
 
