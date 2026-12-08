@@ -14,6 +14,7 @@ import SubstancesPage from '../../substances/components/SubstancesPage'
 import HomePage from '../../components/HomePage'
 import AddWorkoutModal from '../../components/AddWorkoutModal'
 import WorkoutStats from '../../components/WorkoutStats'
+import CharacterStats from './CharacterStats'
 import WorkoutList from '../../workout/[date]/components/WorkoutList'
 import { useIsDesktop } from '@/lib/use-is-desktop'
 import { Splitter, splitPaneStyle, useSplit } from '../../components/Splitter'
@@ -194,7 +195,7 @@ export default function StatePage() {
                   <div className="min-w-0 flex flex-col gap-3 max-lg:p-2 max-lg:pb-[5.25rem] lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
                     {/* Клик по ячейке выбирает день для всего экрана, включая 3D-модель */}
                     <MiniHeatmap
-                      className="shrink-0"
+                      className="shrink-0 mini-heatmap--fill"
                       title="// Обзор"
                       workouts={historyWorkouts}
                       selectedDate={date}
@@ -224,12 +225,17 @@ export default function StatePage() {
                           </button>
                         </div>
                       </div>
-                      {dayWorkouts.length > 0 && (
-                        // Сводка дня — полосой во всю ширину над списком
-                        <div className="mb-3">
-                          <WorkoutStats workouts={dayWorkouts} selectedDate={date} compact />
+                      {/* Характеристики персонажа — колонкой слева, сводка дня — справа от них */}
+                      <div className="mb-3 flex flex-col md:flex-row md:items-start gap-3">
+                        <div className="md:w-72 shrink-0">
+                          <CharacterStats workouts={historyWorkouts} date={date} />
                         </div>
-                      )}
+                        {dayWorkouts.length > 0 && (
+                          <div className="flex-1 min-w-0">
+                            <WorkoutStats workouts={dayWorkouts} selectedDate={date} compact />
+                          </div>
+                        )}
+                      </div>
                       {dayWorkouts.length > 0 ? (
                         <WorkoutList
                           initialWorkouts={dayWorkouts}

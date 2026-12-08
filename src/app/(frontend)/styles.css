@@ -307,6 +307,13 @@ body {
   border-color: rgba(255, 180, 84, 0.55);
 }
 
+/* Ловкость (техника: мобильность, баланс, футворк) — голубой, как тег «Техника» */
+.buff-chip--agi {
+  --buff-color: #9be7ff;
+  --buff-glow: rgba(155, 231, 255, 0.45);
+  border-color: rgba(155, 231, 255, 0.5);
+}
+
 .buff-chip__stat {
   flex-shrink: 0;
   padding: 0.05rem 0.25rem;
@@ -1779,6 +1786,27 @@ input[type='date']::-webkit-calendar-picker-indicator {
   box-shadow: 0 0 8px rgba(70, 240, 138, 0.7);
   position: relative;
   z-index: 1;
+}
+
+/* Десктоп, вкладка «Обзор»: сетка забирает свободную высоту колонки, чтобы под
+   панелью дня не оставалось дыры. Меньше квадратных ячеек не сжимается: когда
+   панель дня вырастает, сетка возвращается к квадратам и колонка скроллится. */
+@media (min-width: 1024px) {
+  .mini-heatmap--fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+
+  .mini-heatmap--fill > .mini-heatmap-grid {
+    flex: 1 0 auto;
+    grid-template-rows: repeat(7, minmax(auto, 1fr));
+  }
+
+  .mini-heatmap--fill .mini-heatmap-cell {
+    align-self: stretch;
+    justify-self: stretch;
+  }
 }
 
 @media (max-width: 1023.98px) {
@@ -3697,4 +3725,87 @@ body.is-resizing-cols * { cursor: col-resize !important; user-select: none !impo
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: 0.75rem;
   }
+}
+
+/* ============================================================
+   Характеристики персонажа (вкладка «Тело», над сводкой дня)
+   Цвет — по характеристике: СИЛ зелёный, ВЫН янтарный,
+   ЛОВ голубой, ЗДР сиреневый (как теги типов упражнений)
+   ============================================================ */
+.char-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.char-stat {
+  --stat-color: var(--term-green);
+  --stat-glow: var(--term-glow);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--term-line);
+  border-radius: 4px;
+  background: var(--term-panel-2);
+}
+.char-stat--end { --stat-color: var(--term-amber); --stat-glow: rgba(255, 180, 84, 0.45); }
+.char-stat--agi { --stat-color: #9be7ff; --stat-glow: rgba(155, 231, 255, 0.45); }
+.char-stat--hp { --stat-color: #d9b8ff; --stat-glow: rgba(217, 184, 255, 0.45); }
+.char-stat--active {
+  border-color: var(--stat-color);
+  box-shadow: 0 0 10px var(--stat-glow);
+}
+.char-stat__tag {
+  flex-shrink: 0;
+  padding: 0.05rem 0.3rem;
+  border-radius: 2px;
+  background: var(--stat-color);
+  color: var(--term-bg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+}
+.char-stat__name {
+  flex: 0 0 6.5rem;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--term-dim);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.char-stat__level {
+  flex: 0 0 2.2rem;
+  color: var(--stat-color);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: right;
+  text-shadow: 0 0 8px var(--stat-glow);
+}
+.char-stat__up { margin-right: 0.2rem; font-size: 0.7rem; vertical-align: middle; }
+.char-stat__bar {
+  flex: 1 1 auto;
+  min-width: 2rem;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(70, 240, 138, 0.08);
+  overflow: hidden;
+}
+.char-stat__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--stat-color);
+  transition: width 0.4s ease-out;
+}
+.char-stat__gain {
+  flex-shrink: 0;
+  color: var(--stat-color);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .char-stat__bar > span { transition: none; }
 }

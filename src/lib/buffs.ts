@@ -34,7 +34,7 @@ export const BUFF_STAT_LABEL: Record<BuffStat, { short: string; full: string }> 
   hp: { short: 'ЗДР', full: 'Здоровье' },
 }
 
-const STAT_BY_TYPE: Record<ExerciseType, BuffStat> = {
+export const STAT_BY_TYPE: Record<ExerciseType, BuffStat> = {
   strength: 'str',
   cardio: 'end',
   technique: 'agi',

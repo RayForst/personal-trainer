@@ -85,7 +85,9 @@ export default function BuffsOverlay({ workouts, date }: BuffsOverlayProps) {
                     type="button"
                     onClick={() => setOpenKey(open ? null : buff.key)}
                     aria-expanded={open}
-                    className={`buff-chip ${buff.isRecord ? 'buff-chip--record' : ''}`}
+                    className={`buff-chip ${
+                      buff.isRecord ? 'buff-chip--record' : buff.stat === 'agi' ? 'buff-chip--agi' : ''
+                    }`}
                   >
                     <span className="flex items-center gap-2">
                       <span className="buff-chip__stat" title={stat.full}>

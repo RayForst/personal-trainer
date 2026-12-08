@@ -4,6 +4,7 @@
  *
  *   pnpm program:seed            # dry-run: только показать, что будет создано
  *   pnpm program:seed --apply    # реально записать
+ *   pnpm program:seed --sync-types [--apply]   # привести типы своих упражнений к плану
  *
  * Правила безопасности:
  *  - упражнения ищутся в справочнике по названию (без учёта регистра, пробелов,
@@ -23,6 +24,7 @@ import config from '../src/payload.config'
 import type { ExerciseType } from '../src/lib/exercises'
 
 const APPLY = process.argv.includes('--apply')
+const SYNC_TYPES = process.argv.includes('--sync-types')
 
 const PROGRAM_TITLE = 'Мобильность ног и боксёрский футворк'
 
@@ -45,30 +47,31 @@ interface CatalogEntry {
 
 /**
  * Справочник плана. Типы — по способу записи подхода:
- *  lfk       — восстановление/мобильность/баланс: повторы и/или удержание
- *  technique — пружинистость, прыжки, футворк: повторы и/или время раунда
+ *  technique — мобильность, баланс, пружинистость, прыжки, футворк («ловкость»):
+ *              повторы и/или время подхода
+ *  lfk       — только уже существующий в базе «ЛФК: Ягодичный мост»
  *  cardio    — ходьба на дистанцию (в тренировке дистанция пишется в км: 15 м = 0.015)
  */
 const CATALOG = {
   // --- Стартовый тест / мобильность / баланс ---
   calfBoth: {
     name: 'Подъёмы на носки (двумя ногами)',
-    type: 'lfk',
+    type: 'technique',
     aliases: ['Подъём на носки двумя ногами', 'Подъёмы на носки', 'Подъем на носки'],
   },
-  calfLeft: { name: 'Подъём на носок левой ногой', type: 'lfk' },
-  calfRight: { name: 'Подъём на носок правой ногой', type: 'lfk' },
-  calfSingleSupport: { name: 'Подъёмы на носок одной ногой с опорой', type: 'lfk' },
+  calfLeft: { name: 'Подъём на носок левой ногой', type: 'technique' },
+  calfRight: { name: 'Подъём на носок правой ногой', type: 'technique' },
+  calfSingleSupport: { name: 'Подъёмы на носок одной ногой с опорой', type: 'technique' },
   oneLegStand: {
     name: 'Стойка на одной ноге',
-    type: 'lfk',
+    type: 'technique',
     description: 'Баланс на одной ноге. Удержание записывается временем подхода.',
     aliases: ['Баланс на одной ноге'],
   },
-  squat: { name: 'Приседания без веса', type: 'lfk', aliases: ['Приседания'] },
+  squat: { name: 'Приседания без веса', type: 'technique', aliases: ['Приседания'] },
   stepUp: {
     name: 'Подъём на ступеньку',
-    type: 'lfk',
+    type: 'technique',
     description: 'Невысокая ступенька, подъём поочерёдно каждой ногой.',
     aliases: ['Подъём на невысокую ступеньку'],
   },
@@ -82,25 +85,25 @@ const CATALOG = {
     type: 'cardio',
     description: 'Дистанция в тренировке пишется в километрах: 15 м = 0.015.',
   },
-  ankleCircles: { name: 'Круговые движения стопами', type: 'lfk' },
+  ankleCircles: { name: 'Круговые движения стопами', type: 'technique' },
   kneeToWall: {
     name: 'Knee to Wall',
-    type: 'lfk',
+    type: 'technique',
     description: 'Колено к стене без отрыва пятки.',
   },
-  heelToeRolls: { name: 'Перекаты с пятки на носок', type: 'lfk' },
-  hipCars: { name: 'Контролируемые вращения тазобедренного сустава с опорой', type: 'lfk' },
-  kneeRaises: { name: 'Подъём коленей стоя', type: 'lfk' },
-  lateralShiftShallow: { name: 'Неглубокий боковой перенос веса', type: 'lfk' },
-  calfStretchDynamic: { name: 'Динамическая растяжка икроножных мышц', type: 'lfk' },
+  heelToeRolls: { name: 'Перекаты с пятки на носок', type: 'technique' },
+  hipCars: { name: 'Контролируемые вращения тазобедренного сустава с опорой', type: 'technique' },
+  kneeRaises: { name: 'Подъём коленей стоя', type: 'technique' },
+  lateralShiftShallow: { name: 'Неглубокий боковой перенос веса', type: 'technique' },
+  calfStretchDynamic: { name: 'Динамическая растяжка икроножных мышц', type: 'technique' },
   gluteBridge: {
     name: 'Ягодичный мостик',
     type: 'lfk',
     aliases: ['Ягодичный мост'],
   },
-  reverseLunge: { name: 'Неглубокие обратные выпады', type: 'lfk' },
-  shiftForwardBack: { name: 'Перенос веса вперёд-назад', type: 'lfk' },
-  shiftSide: { name: 'Перенос веса вправо-влево', type: 'lfk' },
+  reverseLunge: { name: 'Неглубокие обратные выпады', type: 'technique' },
+  shiftForwardBack: { name: 'Перенос веса вперёд-назад', type: 'technique' },
+  shiftSide: { name: 'Перенос веса вправо-влево', type: 'technique' },
 
   // --- Пружинистость ---
   calfRhythm: { name: 'Ритмичные подъёмы на носки', type: 'technique' },
@@ -360,6 +363,7 @@ async function main() {
   const ids = new Map<Key, string>()
   let created = 0
   let reused = 0
+  let retyped = 0
   for (const key of Object.keys(CATALOG) as Key[]) {
     const entry: CatalogEntry = CATALOG[key]
     const hit = [entry.name, ...(entry.aliases ?? [])]
@@ -368,6 +372,21 @@ async function main() {
     if (hit) {
       reused++
       ids.set(key, hit.id)
+      // --sync-types: привести тип к плану, но только у упражнений, заведённых этим
+      // скриптом (точное совпадение названия); синонимы — чужие записи, их не трогаем
+      const own = norm(hit.name) === norm(entry.name)
+      if (SYNC_TYPES && own && hit.type !== entry.type) {
+        console.log(`  ~ тип: «${hit.name}» ${hit.type} → ${entry.type}`)
+        retyped++
+        if (APPLY) {
+          await payload.update({
+            collection: 'exercises',
+            id: hit.id,
+            data: { exerciseType: entry.type },
+          })
+        }
+        continue
+      }
       const typeNote = hit.type !== entry.type ? `  ⚠ тип в базе: ${hit.type}, в плане: ${entry.type}` : ''
       console.log(`  = уже есть: «${hit.name}»${hit.name !== entry.name ? ` (в плане: «${entry.name}»)` : ''}${typeNote}`)
       continue
@@ -390,7 +409,7 @@ async function main() {
     }
   }
   console.log('')
-  console.log(`Упражнения: создать ${created}, уже есть ${reused}`)
+  console.log(`Упражнения: создать ${created}, уже есть ${reused}, сменить тип ${retyped}`)
 
   // 2. Программа
   const { docs: programs } = await payload.find({
