@@ -24,7 +24,7 @@ const MODEL_IDS = new Set(TTS_MODELS.map((m) => m.id))
  * Манера речи. У v3/v4 нет отдельного поля «стиль»: манера задаётся аудио-тегом
  * в квадратных скобках в начале текста (модель его не произносит). Модели v2
  * тег ЗАЧИТЫВАЮТ вслух (проверено 2026-12-05: +2 с звука), поэтому им тег не
- * шлём — см. tags в TTS_MODELS. Первая манера — по умолчанию.
+ * шлём — см. tags в TTS_MODELS. По умолчанию — спокойная (calm).
  */
 export const TTS_STYLES: ReadonlyArray<{ id: string; label: string; tag: string }> = [
   // auto — клиент сам подставляет манеру по эмодзи реплики (см. useSpeech.ts); до сервера доходит уже конкретная
@@ -45,7 +45,7 @@ const STYLE_BY_ID = new Map(TTS_STYLES.map((s) => [s.id, s]))
 export const TTS_STYLE_ID =
   process.env.ELEVENLABS_STYLE && STYLE_BY_ID.has(process.env.ELEVENLABS_STYLE)
     ? process.env.ELEVENLABS_STYLE
-    : TTS_STYLES[0].id
+    : 'calm'
 
 export function isKnownStyleId(v: unknown): v is string {
   return typeof v === 'string' && STYLE_BY_ID.has(v)

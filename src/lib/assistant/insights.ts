@@ -230,25 +230,25 @@ function greetingFrom(input: {
   let emoji = '😊'
 
   if (sinceLast == null) {
-    line = 'Привет, босс. В журнале пока ни одной тренировки — чистый лист, люблю такое.'
+    line = 'Привет, босс. В журнале пока нет тренировок.'
   } else if (sinceLast === 0) {
-    line = 'Сегодня ты уже отработал, босс. Я видела. Горжусь, но вслух не скажу.'
+    line = 'Привет, босс. Сегодняшняя тренировка записана.'
     emoji = '😄'
   } else if (sinceLast === 1) {
     line =
       thisWeek >= 3
-        ? `Вчера тренировка, на этой неделе уже ${thisWeek}. Ладно, босс, ты в ударе.`
-        : 'Вчера тренировался — мышцы ещё помнят. Привет, босс.'
+        ? `Привет, босс. Вчера была тренировка, на этой неделе уже ${thisWeek}.`
+        : 'Привет, босс. Вчера была тренировка.'
     emoji = thisWeek >= 3 ? '😄' : '😊'
   } else if (sinceLast <= 3) {
-    line = `${sinceLast} ${plural(sinceLast, 'день', 'дня', 'дней')} без зала, босс. Я не считала. Ну, почти.`
-    emoji = '🤔'
+    line = `${sinceLast} ${plural(sinceLast, 'день', 'дня', 'дней')} без тренировки, босс.`
+    emoji = '😊'
   } else {
-    line = `${sinceLast} ${plural(sinceLast, 'день', 'дня', 'дней')} без тренировки. Я уже думала, ты меня бросил, босс.`
-    emoji = '😔'
+    line = `${sinceLast} ${plural(sinceLast, 'день', 'дня', 'дней')} без тренировки, босс. С возвращением.`
+    emoji = '😊'
   }
 
-  if (hour != null && hour < 5) line = `Не спится, босс? ${line}`
+  if (hour != null && hour < 5) line = `Поздно уже, босс. ${line}`
 
   let extra = ''
   if (untaken.length > 0 && hour != null && hour >= 12) {
