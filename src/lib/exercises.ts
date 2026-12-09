@@ -95,3 +95,17 @@ export function exerciseGroupKey(entry: {
   const id = getExerciseRefId(entry.exercise)
   return id ? `id:${id}` : `name:${entry.name.trim().toLowerCase()}`
 }
+
+/**
+ * «ЛФК: Кошка-корова», «Бицепс - забив грифом» → рубрика + собственно название.
+ * Рубрика уходит в мелкую строку над заголовком, чтобы названия в плитках были короче
+ * и ровнее. Длинные «префиксы» (>24 символов) не режем — это уже часть названия.
+ */
+export const splitExerciseName = (name: string): { kicker: string; title: string } => {
+  const m = name.match(/^(.{1,24}?)\s*(?::|\s[-–—])\s+(.+)$/)
+  const kicker = m ? m[1].trim() : ''
+  let title = (m ? m[2] : name).trim()
+  // Часть названий заведена КАПСОМ — в плитке приводим к обычному регистру, чтобы сетка читалась ровно
+  if (/\p{Lu}{2}/u.test(title) && !/\p{Ll}/u.test(title)) title = title.toLowerCase()
+  return { kicker, title: title.charAt(0).toUpperCase() + title.slice(1) }
+}

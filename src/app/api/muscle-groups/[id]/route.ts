@@ -34,7 +34,8 @@ export async function PUT(
       data: {
         name,
         order,
-        description: description || undefined,
+        // null, а не undefined: иначе очищенное описание остаётся старым
+        description: description || null,
       },
     })
 

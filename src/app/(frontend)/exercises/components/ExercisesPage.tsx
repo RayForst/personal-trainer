@@ -1,12 +1,13 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Pencil, Trash2, Plus, X, Link2, Camera, ChevronLeft, ChevronRight } from 'lucide-react'
 import { showToast } from '@/lib/toast'
 import { useTerminalDataChanged } from '@/lib/terminal-events'
 import { confirmAction } from '../../components/ConfirmDialog'
 import { invalidateExerciseCatalog } from '../../components/ExercisePicker'
-import { EXERCISE_TYPES, type ExerciseType } from '@/lib/exercises'
+import { EXERCISE_TYPES, splitExerciseName, type ExerciseType } from '@/lib/exercises'
 import LinkHistoryModal from './LinkHistoryModal'
 
 interface MuscleGroupOption {
@@ -82,20 +83,6 @@ const emptyForm = {
   photos: [] as ExercisePhoto[],
   description: '',
   notes: '',
-}
-
-/**
- * «ЛФК: Кошка-корова», «Бицепс - забив грифом» → рубрика + собственно название.
- * Рубрика уходит в мелкую строку над заголовком, чтобы названия в плитках были короче
- * и ровнее. Длинные «префиксы» (>24 символов) не режем — это уже часть названия.
- */
-const splitName = (name: string): { kicker: string; title: string } => {
-  const m = name.match(/^(.{1,24}?)\s*(?::|\s[-–—])\s+(.+)$/)
-  const kicker = m ? m[1].trim() : ''
-  let title = (m ? m[2] : name).trim()
-  // Часть названий заведена КАПСОМ — в плитке приводим к обычному регистру, чтобы сетка читалась ровно
-  if (/\p{Lu}{2}/u.test(title) && !/\p{Ll}/u.test(title)) title = title.toLowerCase()
-  return { kicker, title: title.charAt(0).toUpperCase() + title.slice(1) }
 }
 
 /** Группы мышц по убыванию вклада */
@@ -319,6 +306,18 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
     }
   }
 
+  // Переход из «Групп мышц»: ?exercise=<id> открывает карточку, параметр сразу убираем
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const deepLinkId = searchParams.get('exercise')
+  useEffect(() => {
+    if (!deepLinkId) return
+    setDetailId(deepLinkId)
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('exercise')
+    router.replace(`/state?${params.toString()}`, { scroll: false })
+  }, [deepLinkId, searchParams, router])
+
   // Берём из свежего списка — после правки/перечитки карточка показывает актуальное
   const detail = detailId ? exercises.find((e) => e.id === detailId) ?? null : null
 
@@ -413,7 +412,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
           ) : (
             <div className="ex-grid">
               {exercises.map((exercise) => {
-                const { kicker, title } = splitName(exercise.name)
+                const { kicker, title } = splitExerciseName(exercise.name)
                 const top = sortedGroups(exercise.muscleGroups)[0]
                 // Рубрика «ЛФК» повторяет бейдж типа — тогда вместо неё главная группа мышц
                 const typeLabel = getExerciseTypeLabel(exercise.exerciseType)

@@ -325,7 +325,7 @@ export default function StatePage() {
 
                 {activeTab === 'muscle-groups' && (
                   <div className="lg:h-full min-h-0 flex flex-col overflow-visible lg:overflow-hidden">
-                    <MuscleGroupsPage embedded />
+                    <MuscleGroupsPage embedded workouts={historyWorkouts} />
                   </div>
                 )}
 
