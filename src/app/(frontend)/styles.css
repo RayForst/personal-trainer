@@ -49,6 +49,13 @@ body {
   --term-red: #ff5b4c;         /* отрицательные значения / удаление */
   --term-red-glow: rgba(255, 91, 76, 0.5);
   --term-amber: #ffb454;       /* предупреждения / важное */
+  /* Тепловая сетка тренировок — ступени от фона к фосфору палитры
+     (пропуски — синий/красный/… — остаются смысловыми, см. WorkoutGrid) */
+  --heat-0: color-mix(in srgb, var(--term-green) 15%, var(--term-bg));
+  --heat-1: color-mix(in srgb, var(--term-green) 36%, var(--term-bg));
+  --heat-2: color-mix(in srgb, var(--term-green) 64%, var(--term-bg));
+  --heat-3: var(--term-green);
+  --heat-4: var(--term-bright);
   /* Характеристика СИЛ — всегда зелёная, от палитры не зависит (как ВЫН/ЛОВ/ЗДР) */
   --stat-str: #46f08a;
   --stat-str-glow: rgba(70, 240, 138, 0.45);
@@ -1791,6 +1798,200 @@ input[type='date']::-webkit-calendar-picker-indicator {
   text-transform: none;
   letter-spacing: 0.02em;
 }
+
+/* ---- Каталог упражнений: ровные плитки (лента кадров + название), детали — по клику ---- */
+.ex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0.75rem;
+}
+/* Телефон: две колонки вместо одной широкой */
+@media (max-width: 639.98px) {
+  .ex-grid { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
+}
+.ex-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--term-panel);
+  border: 1px solid var(--term-line);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.ex-tile:hover,
+.ex-tile:focus-visible {
+  outline: none;
+  border-color: var(--term-line-strong);
+  background: var(--term-panel-2);
+  box-shadow: 0 0 0 1px var(--term-line-strong), 0 0 14px rgba(var(--term-rgb), 0.18);
+}
+.ex-tile__media {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  aspect-ratio: 5 / 2;
+  background: var(--term-line);
+  border-bottom: 1px solid var(--term-line);
+}
+.ex-tile__media > img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  background: var(--term-deep);
+}
+.ex-tile__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--term-dim);
+  opacity: 0.35;
+  background:
+    repeating-linear-gradient(135deg, rgba(var(--term-rgb), 0.05) 0 1px, transparent 1px 9px),
+    var(--term-deep);
+}
+.ex-tile__type {
+  position: absolute;
+  left: 0.4rem;
+  top: 0.4rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.625rem;
+  backdrop-filter: blur(2px);
+  background-color: rgba(var(--term-bg-rgb), 0.82);
+}
+.ex-tile__more {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: var(--term-bright);
+  background: rgba(var(--term-bg-rgb), 0.85);
+  border: 1px solid var(--term-line);
+}
+.ex-tile__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem 0.65rem;
+}
+.ex-tile__kicker {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--term-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Ровно две строки под название — у всех плиток одинаковая высота */
+.ex-tile__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  height: 2.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--term-bright);
+  text-shadow: 0 0 6px var(--term-glow);
+  overflow-wrap: anywhere;
+}
+
+/* Карточка упражнения */
+.ex-detail__frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+}
+.ex-detail__frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 1px solid var(--term-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--term-deep);
+  cursor: zoom-in;
+}
+.ex-detail__frame:hover { border-color: var(--term-line-strong); }
+.ex-detail__frame > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ex-detail__frame-no {
+  position: absolute;
+  left: 0.35rem;
+  top: 0.35rem;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  font-size: 0.6875rem;
+  line-height: 1.25rem;
+  text-align: center;
+  color: var(--term-bright);
+  background: rgba(var(--term-bg-rgb), 0.8);
+  border: 1px solid var(--term-line);
+}
+.ex-detail__group {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) 1fr 3rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-text-body);
+}
+.ex-detail__bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(var(--term-rgb), 0.12);
+  overflow: hidden;
+}
+.ex-detail__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--term-green);
+  box-shadow: 0 0 6px var(--term-glow);
+}
+.ex-detail__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--term-green);
+  background: transparent;
+  border: 1px solid var(--term-line-strong);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.ex-detail__action:hover { background: rgba(var(--term-rgb), 0.1); color: var(--term-bright); }
+.ex-detail__action--primary {
+  color: var(--term-bg);
+  background: var(--term-green);
+  border-color: var(--term-green);
+}
+.ex-detail__action--primary:hover { background: var(--term-hover); color: var(--term-bg); }
+.ex-detail__action--danger {
+  color: var(--term-red);
+  border-color: rgba(255, 91, 76, 0.45);
+}
+.ex-detail__action--danger:hover { background: rgba(255, 91, 76, 0.1); color: var(--term-red); }
 
 /* ---- Мини-история на главном экране «Тело» ----
    Разметка всегда на 52 недели (364 ячейки, заполнение по колонкам).

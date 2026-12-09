@@ -13,17 +13,17 @@ interface WorkoutGridProps {
 // Экспортируется: используется и мини-картой на главном экране (MiniHeatmap).
 export const getIntensityColor = (workouts: Workout[]) => {
   const workoutCount = workouts.filter((workout) => !workout.isSkip).length
-  if (workoutCount === 0) return '#12301e'
-  if (workoutCount === 1) return '#1e5c38'
-  if (workoutCount === 2) return '#2f9e64'
-  if (workoutCount === 3) return '#46f08a'
-  return '#b7ffd6'
+  if (workoutCount === 0) return 'var(--heat-0)'
+  if (workoutCount === 1) return 'var(--heat-1)'
+  if (workoutCount === 2) return 'var(--heat-2)'
+  if (workoutCount === 3) return 'var(--heat-3)'
+  return 'var(--heat-4)'
 }
 
 // Цвет фона для пропуска (заливка квадратика)
 export const getSkipBackgroundColor = (workouts: Workout[]): string => {
   const skipWorkouts = workouts.filter((workout) => workout.isSkip)
-  if (skipWorkouts.length === 0) return '#12301e'
+  if (skipWorkouts.length === 0) return 'var(--heat-0)'
   const skipColor = skipWorkouts[0].skipColor
   switch (skipColor) {
     case 'blue':

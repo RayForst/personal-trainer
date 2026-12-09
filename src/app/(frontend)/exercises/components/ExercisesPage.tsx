@@ -70,16 +70,6 @@ const getMuscleGroupName = (
   return opt ? opt.name : (typeof mg === 'object' ? mg.name : id)
 }
 
-const formatMuscleGroups = (
-  entries: MuscleGroupEntry[] | null | undefined,
-  options: MuscleGroupOption[],
-): string => {
-  if (!entries?.length) return '—'
-  return entries
-    .map((e) => `${getMuscleGroupName(e.muscleGroup, options)} ${e.contribution}%`)
-    .join(', ')
-}
-
 const getExerciseTypeLabel = (value: string): string => {
   const type = EXERCISE_TYPES.find((t) => t.value === value)
   return type ? type.label : value
@@ -95,40 +85,49 @@ const emptyForm = {
 }
 
 /**
- * Миниатюра карточки — коллаж из первых трёх фото: одно — во всю плитку,
- * два — пополам, три — большое слева и два друг над другом справа.
+ * «ЛФК: Кошка-корова», «Бицепс - забив грифом» → рубрика + собственно название.
+ * Рубрика уходит в мелкую строку над заголовком, чтобы названия в плитках были короче
+ * и ровнее. Длинные «префиксы» (>24 символов) не режем — это уже часть названия.
  */
-function PhotoCollage({ photos, onOpen }: { photos: ExercisePhoto[]; onOpen: () => void }) {
-  const box = 'w-[88px] h-[66px] sm:w-[132px] sm:h-[96px] shrink-0 rounded-lg overflow-hidden border border-gray-200'
-  if (photos.length === 0) {
-    return (
-      <div className={`${box} flex items-center justify-center text-gray-400 opacity-40`} aria-hidden>
-        <Camera size={22} strokeWidth={1.5} />
-      </div>
-    )
-  }
-  const shown = photos.slice(0, 3)
-  const img = (p: ExercisePhoto, cls = '') => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img key={p.id} src={p.thumbUrl} alt="" loading="lazy" className={`w-full h-full object-cover min-h-0 min-w-0 ${cls}`} />
-  )
+const splitName = (name: string): { kicker: string; title: string } => {
+  const m = name.match(/^(.{1,24}?)\s*(?::|\s[-–—])\s+(.+)$/)
+  const kicker = m ? m[1].trim() : ''
+  let title = (m ? m[2] : name).trim()
+  // Часть названий заведена КАПСОМ — в плитке приводим к обычному регистру, чтобы сетка читалась ровно
+  if (/\p{Lu}{2}/u.test(title) && !/\p{Ll}/u.test(title)) title = title.toLowerCase()
+  return { kicker, title: title.charAt(0).toUpperCase() + title.slice(1) }
+}
+
+/** Группы мышц по убыванию вклада */
+const sortedGroups = (entries: MuscleGroupEntry[] | null | undefined) =>
+  [...(entries ?? [])].sort((a, b) => b.contribution - a.contribution)
+
+/** Сколько кадров показываем в ленте плитки: по одному кадру динамику не видно */
+const TILE_FRAMES = 3
+
+/**
+ * Лента кадров плитки — до трёх фото в ряд равными долями, остальное «+N».
+ * Без фото — пустой экран той же высоты, чтобы сетка не прыгала.
+ */
+function TileMedia({ photos, type }: { photos: ExercisePhoto[]; type: ExerciseType }) {
+  const shown = photos.slice(0, TILE_FRAMES)
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      title={`Фото: ${photos.length}`}
-      aria-label={`Открыть фото (${photos.length})`}
-      className={`${box} relative p-0 bg-transparent cursor-pointer grid gap-px ${
-        shown.length === 1 ? 'grid-cols-1' : shown.length === 2 ? 'grid-cols-2' : 'grid-cols-[3fr_2fr] grid-rows-2'
-      }`}
-    >
-      {shown.map((p, i) => img(p, shown.length === 3 && i === 0 ? 'row-span-2' : ''))}
-      {photos.length > 3 && (
-        <span className="absolute right-1 bottom-1 text-[11px] leading-none px-1 py-0.5 rounded bg-black/70 text-white">
-          +{photos.length - 3}
-        </span>
+    <div className="ex-tile__media">
+      {shown.length === 0 ? (
+        <div className="ex-tile__empty" aria-hidden>
+          <Camera size={18} strokeWidth={1.5} />
+        </div>
+      ) : (
+        shown.map((p) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={p.id} src={p.thumbUrl} alt="" loading="lazy" />
+        ))
       )}
-    </button>
+      <span className={`ex-tile__type term-tag term-tag--${type}`}>{getExerciseTypeLabel(type)}</span>
+      {photos.length > TILE_FRAMES && (
+        <span className="ex-tile__more">+{photos.length - TILE_FRAMES}</span>
+      )}
+    </div>
   )
 }
 
@@ -143,6 +142,8 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null)
+  /** Карточка упражнения (клик по плитке): фото, описание, действия */
+  const [detailId, setDetailId] = useState<string | null>(null)
   /** Упражнение, для которого открыта модалка «Привязать историю» */
   const [linkingExercise, setLinkingExercise] = useState<Exercise | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -309,6 +310,7 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
       if (!res.ok) throw new Error('Failed to delete')
 
       showToast.success('Упражнение удалено')
+      setDetailId(null)
       invalidateExerciseCatalog()
       fetchExercises()
     } catch (error) {
@@ -316,6 +318,19 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
       showToast.error('Ошибка удаления')
     }
   }
+
+  // Берём из свежего списка — после правки/перечитки карточка показывает актуальное
+  const detail = detailId ? exercises.find((e) => e.id === detailId) ?? null : null
+
+  // Esc закрывает карточку (если поверх неё не открыто что-то ещё)
+  useEffect(() => {
+    if (!detailId || viewer || showModal || linkingExercise) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDetailId(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [detailId, viewer, showModal, linkingExercise])
 
   const resetFilters = () => {
     setSearchQuery('')
@@ -396,75 +411,156 @@ export default function ExercisesPage({ embedded = false }: ExercisesPageProps =
                 : 'Нет упражнений. Добавьте первое упражнение!'}
             </div>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))] gap-4 items-start">
-              {exercises.map((exercise) => (
-                <div
-                  key={exercise.id}
-                  className="bg-white rounded-xl p-5 shadow-sm transition-all hover:shadow-md min-w-0"
-                >
-                  <div className="flex items-start gap-4">
-                    <PhotoCollage
-                      photos={toPhotos(exercise.photos)}
-                      onOpen={() =>
-                        setViewer({ name: exercise.name, photos: toPhotos(exercise.photos), index: 0 })
-                      }
-                    />
-                    <div className="flex-1 min-w-0">
-                      <h3 className="m-0 mb-2 t-card-title break-words">{exercise.name}</h3>
-                      <div className="flex gap-2 flex-wrap">
-                        <span
-                          className={`term-tag ${
-                            `term-tag--${exercise.exerciseType}`
-                          }`}
-                        >
-                          {getExerciseTypeLabel(exercise.exerciseType)}
-                        </span>
-                        {exercise.muscleGroups?.length ? (
-                          <span className="term-tag term-tag--muted">
-                            {formatMuscleGroups(exercise.muscleGroups, muscleGroupOptions)}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="flex gap-2 shrink-0">
-                      <button
-                        className="flex items-center justify-center w-9 h-9 rounded-md bg-gray-100 border border-gray-200 text-green-600 hover:bg-green-50 hover:border-green-100 transition-colors"
-                        onClick={() => setLinkingExercise(exercise)}
-                        title="Привязать историю тренировок"
-                      >
-                        <Link2 size={18} strokeWidth={2} aria-hidden />
-                      </button>
-                      <button
-                        className="flex items-center justify-center w-9 h-9 rounded-md bg-gray-100 border border-gray-200 text-blue-600 hover:bg-blue-50 hover:border-blue-100 transition-colors"
-                        onClick={() => openEditModal(exercise)}
-                        title="Редактировать"
-                      >
-                        <Pencil size={18} strokeWidth={2} aria-hidden />
-                      </button>
-                      <button
-                        className="flex items-center justify-center w-9 h-9 rounded-md bg-gray-100 border border-gray-200 text-red-500 hover:bg-red-50 hover:border-red-100 transition-colors"
-                        onClick={() => handleDelete(exercise)}
-                        title="Удалить"
-                      >
-                        <Trash2 size={18} strokeWidth={2} aria-hidden />
-                      </button>
-                    </div>
-                  </div>
-                  {exercise.description && (
-                    <p className="mt-3 mb-0 text-gray-600 text-sm leading-relaxed">
-                      {exercise.description}
-                    </p>
-                  )}
-                  {exercise.notes && (
-                    <p className="mt-2 mb-0 text-gray-500 text-sm italic leading-relaxed">
-                      {exercise.notes}
-                    </p>
-                  )}
-                </div>
-              ))}
+            <div className="ex-grid">
+              {exercises.map((exercise) => {
+                const { kicker, title } = splitName(exercise.name)
+                const top = sortedGroups(exercise.muscleGroups)[0]
+                // Рубрика «ЛФК» повторяет бейдж типа — тогда вместо неё главная группа мышц
+                const typeLabel = getExerciseTypeLabel(exercise.exerciseType)
+                const ownKicker = kicker.toLowerCase() === typeLabel.toLowerCase() ? '' : kicker
+                const caption =
+                  ownKicker || (top ? getMuscleGroupName(top.muscleGroup, muscleGroupOptions) : '')
+                return (
+                  <button
+                    key={exercise.id}
+                    type="button"
+                    className="ex-tile"
+                    onClick={() => setDetailId(exercise.id)}
+                    title={exercise.name}
+                  >
+                    <TileMedia photos={toPhotos(exercise.photos)} type={exercise.exerciseType} />
+                    <span className="ex-tile__body">
+                      <span className="ex-tile__kicker">{caption || '\u00a0'}</span>
+                      <span className="ex-tile__title">{title}</span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
+
+        {/* Карточка упражнения */}
+        {detail && (
+          <div
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-[1000] p-4"
+            onClick={() => setDetailId(null)}
+          >
+            <div
+              className="bg-white rounded-xl w-full max-w-[760px] max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-label={detail.name}
+            >
+              <div className="flex justify-between items-start gap-4 p-6 pb-4 border-b border-gray-200 shrink-0">
+                <div className="min-w-0 flex flex-col gap-2">
+                  <h2 className="m-0 t-section-title break-words">{detail.name}</h2>
+                  <div>
+                    <span className={`term-tag term-tag--${detail.exerciseType}`}>
+                      {getExerciseTypeLabel(detail.exerciseType)}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  className="bg-transparent border-none text-3xl leading-none text-gray-500 cursor-pointer p-2 -m-2 rounded hover:bg-gray-100 hover:text-gray-800 transition-colors shrink-0"
+                  onClick={() => setDetailId(null)}
+                  aria-label="Закрыть"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="p-6 flex flex-col gap-5">
+                {toPhotos(detail.photos).length > 0 && (
+                  <div className="ex-detail__frames">
+                    {toPhotos(detail.photos).map((p, i, all) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="ex-detail__frame"
+                        onClick={() => setViewer({ name: detail.name, photos: all, index: i })}
+                        aria-label={`Фото ${i + 1} из ${all.length}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.thumbUrl} alt="" loading="lazy" />
+                        <span className="ex-detail__frame-no">{i + 1}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {detail.muscleGroups?.length ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="t-muted text-xs uppercase tracking-wider">Группы мышц</div>
+                    {sortedGroups(detail.muscleGroups).map((g, i) => (
+                      <div key={i} className="ex-detail__group">
+                        <span className="truncate">{getMuscleGroupName(g.muscleGroup, muscleGroupOptions)}</span>
+                        <span className="ex-detail__bar">
+                          <span style={{ width: `${Math.min(100, Math.max(0, g.contribution))}%` }} />
+                        </span>
+                        <span className="tabular-nums text-right">{g.contribution}%</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {detail.description ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="t-muted text-xs uppercase tracking-wider">Техника</div>
+                    <p className="m-0 text-gray-600 text-sm leading-relaxed whitespace-pre-line">
+                      {detail.description}
+                    </p>
+                  </div>
+                ) : null}
+
+                {detail.notes ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="t-muted text-xs uppercase tracking-wider">Заметки</div>
+                    <p className="m-0 text-gray-500 text-sm italic leading-relaxed whitespace-pre-line">
+                      {detail.notes}
+                    </p>
+                  </div>
+                ) : null}
+
+                {!detail.description && !detail.notes && !detail.muscleGroups?.length && !toPhotos(detail.photos).length && (
+                  <p className="m-0 t-muted text-sm">Описания пока нет — добавь в «Редактировать».</p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-4 border-t border-gray-200 mt-auto">
+                <button
+                  type="button"
+                  className="ex-detail__action ex-detail__action--danger"
+                  onClick={() => handleDelete(detail)}
+                >
+                  <Trash2 size={16} strokeWidth={2} aria-hidden />
+                  Удалить
+                </button>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="ex-detail__action"
+                    onClick={() => setLinkingExercise(detail)}
+                  >
+                    <Link2 size={16} strokeWidth={2} aria-hidden />
+                    Привязать историю
+                  </button>
+                  <button
+                    type="button"
+                    className="ex-detail__action ex-detail__action--primary"
+                    onClick={() => {
+                      setDetailId(null)
+                      openEditModal(detail)
+                    }}
+                  >
+                    <Pencil size={16} strokeWidth={2} aria-hidden />
+                    Редактировать
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Просмотр фото упражнения */}
         {viewer && (
